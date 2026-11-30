@@ -1,0 +1,156 @@
+# frozen_string_literal: true
+
+#=========================================================================================
+# Copyright 2026 IHP PDK Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#=========================================================================================
+
+# The file carries no section number, unlike the rest of the rule decks: those follow
+# the SG13G2 layout rules manual, which has no thin film resistor table. This deck is
+# the IntM4TM2 thin film resistor table, written rule by rule rather than ported.
+#
+# Physical picture the rules describe. The film sits at the Metal4 level: Metal4 may
+# neither touch it, overlap it nor run under it (TFR.e), and the film is contacted
+# upward through Via4 to a Metal5 landing at each end of the body. So a Via4 over the
+# film is a legal landing with the film as its bottom plate, which is why the Metal4
+# no-landing branch of V4.c1 exempts it (see 5_20_via4.drc); the enclosure rules that
+# take over for those cuts are TFR.d1/d2 below, and they are the stricter pair.
+#
+# Orientation. Width and length are defined by the current path, which runs between
+# the two contacted ends, and a legal device may be wider than it is long (up to
+# 20.00 wide and down to 3.50 long). Geometry alone therefore cannot say which axis
+# is the width, so TFR.a/a1/b/b1 are written as the strongest orientation-free
+# statements available: each one flags only geometry that is illegal whichever axis
+# turns out to be the length. A shape that is legal under one assignment and illegal
+# under the other, say 25.00 by 4.00, is left to the enclosure and connectivity rules.
+# The directional pairs d1/d2 and f1/f2 have no such gap: they use the endcap
+# relaxation, which is orientation-free by construction.
+if BEOL
+  #================================================
+  #------------ Thin film resistor ----------------
+  #================================================
+
+  logger.info('Starting TFR table')
+
+  # TFR derivations. Cuts landing on the film: the Metal5 enclosure of these is the
+  # TFR pair (0.07 / 0.20), not the plain Via4 pair (0.005 / 0.05) that V4.c2 and
+  # M5.c1 apply to every other cut, so they need their own selection. interacting,
+  # not inside: a cut that only partly reaches the film is still a TFR contact and
+  # must be measured as one.
+  via4_on_tfr = via4_drw.interacting(thinfilmres_drw)
+
+  # Rule TFR.a: Min. ThinFilmRes width is 2.50 um
+  # A plain width check rather than a bbox measure: it is the minimum over both axes
+  # (the length minimum, 3.50, is larger), and it also catches notches in a film
+  # that was not drawn as a plain rectangle.
+  logger.info('Executing rule TFR.a')
+  tfr_a_value = fetch_rule(drc_rules, 'Tfr_a')
+  tfr_a_l = thinfilmres_drw.width(tfr_a_value.um, euclidian)
+  tfr_a_l.output('TFR.a', "TFR.a : Min. ThinFilmRes width is #{tfr_a_value} um")
+  tfr_a_l.forget
+
+  # Rule TFR.a1: Max. ThinFilmRes width is 20.00 um
+  # Both bbox dimensions above the limit: then the width exceeds it whichever axis
+  # carries the current.
+  logger.info('Executing rule TFR.a1')
+  tfr_a1_value = fetch_rule(drc_rules, 'Tfr_a1')
+  tfr_a1_l = thinfilmres_drw.with_bbox_min(tfr_a1_value.um + 0.001.um, nil)
+  tfr_a1_l.output('TFR.a1', "TFR.a1 : Max. ThinFilmRes width is #{tfr_a1_value} um")
+  tfr_a1_l.forget
+
+  # Rule TFR.b: Min. ThinFilmRes length is 3.50 um
+  # Both bbox dimensions below the limit: then no axis can serve as the length.
+  logger.info('Executing rule TFR.b')
+  tfr_b_value = fetch_rule(drc_rules, 'Tfr_b')
+  tfr_b_l = thinfilmres_drw.with_bbox_max(nil, tfr_b_value.um)
+  tfr_b_l.output('TFR.b', "TFR.b : Min. ThinFilmRes length is #{tfr_b_value} um")
+  tfr_b_l.forget
+
+  # Rule TFR.b1: Max. ThinFilmRes length is 100.00 um
+  # The larger bbox dimension above the limit. The width cap is 20.00, so any
+  # dimension past 100.00 can only be the length.
+  logger.info('Executing rule TFR.b1')
+  tfr_b1_value = fetch_rule(drc_rules, 'Tfr_b1')
+  tfr_b1_l = thinfilmres_drw.with_bbox_max(tfr_b1_value.um + 0.001.um, nil)
+  tfr_b1_l.output('TFR.b1', "TFR.b1 : Max. ThinFilmRes length is #{tfr_b1_value} um")
+  tfr_b1_l.forget
+
+  # Rule TFR.c: Min. ThinFilmRes space is 0.60 um
+  logger.info('Executing rule TFR.c')
+  tfr_c_value = fetch_rule(drc_rules, 'Tfr_c')
+  tfr_c_l = thinfilmres_drw.space(tfr_c_value.um, euclidian)
+  tfr_c_l.output('TFR.c', "TFR.c : Min. ThinFilmRes space is #{tfr_c_value} um")
+  tfr_c_l.forget
+
+  unless PRECHECK_DRC
+    # Rule TFR.d1: Min. ThinFilmRes enclosure of Via4 is 0.07 um
+    # No no-landing branch here, deliberately, against the habit of the other
+    # enclosure rules in this deck set: a Via4 with no film under it is the normal
+    # Via4 between Metal4 and Metal5, and V4.c1 already reports the one that has
+    # neither. Adding the branch would flag every via in the design.
+    logger.info('Executing rule TFR.d1')
+    tfr_d1_value = fetch_rule(drc_rules, 'Tfr_d1')
+    tfr_d1_l = via4_drw.enclosed(thinfilmres_drw, tfr_d1_value.um, euclidian)
+    tfr_d1_l.output('TFR.d1', "TFR.d1 : Min. ThinFilmRes enclosure of Via4 is #{tfr_d1_value} um")
+    tfr_d1_l.forget
+
+    # Rule TFR.d2: Min. ThinFilmRes endcap enclosure of Via4 is 0.10 um
+    # The end enclosure is the one along the current path; the side pair may sit at
+    # the smaller TFR.d1. Expressed the way the deck writes every endcap rule: a
+    # deficiency on one side or on two opposite sides is allowed, which is what makes
+    # the check independent of how the device is oriented.
+    logger.info('Executing rule TFR.d2')
+    tfr_d2_value = fetch_rule(drc_rules, 'Tfr_d2')
+    tfr_d2_l = via4_drw.enclosed(thinfilmres_drw, tfr_d2_value.um,
+                                 projection, whole_edges,
+                                 one_side_allowed, two_opposite_sides_allowed)
+    tfr_d2_l.output('TFR.d2', "TFR.d2 : Min. ThinFilmRes endcap enclosure of Via4 is #{tfr_d2_value} um")
+    tfr_d2_l.forget
+
+    # Rule TFR.e: Min. ThinFilmRes space to Metal4 is 0.60 um
+    # Two parts, because the rule forbids two different things: separation covers
+    # anything closer than the limit, edge contact included, and the overlap term
+    # covers Metal4 running under the film, which no separation check can see.
+    logger.info('Executing rule TFR.e')
+    tfr_e_value = fetch_rule(drc_rules, 'Tfr_e')
+    tfr_e_l1 = thinfilmres_drw.separation(metal4_drw, tfr_e_value.um, euclidian).polygons
+    tfr_e_l2 = thinfilmres_drw.and(metal4_drw)
+    tfr_e_l = tfr_e_l1.join(tfr_e_l2)
+    tfr_e_l.output('TFR.e', "TFR.e : Min. ThinFilmRes space to Metal4 is #{tfr_e_value} um, and Metal4 may not touch or underlie the film")
+    tfr_e_l1.forget
+    tfr_e_l2.forget
+    tfr_e_l.forget
+
+    # Rule TFR.f1: Min. Metal5 over ThinFilmRes enclosure of Via4 is 0.07 um
+    # Scoped to the cuts on the film. A cut with no Metal5 at all is left to the
+    # M5.c1 no-landing branch, which sees every Via4 and would otherwise report the
+    # same geometry twice.
+    logger.info('Executing rule TFR.f1')
+    tfr_f1_value = fetch_rule(drc_rules, 'Tfr_f1')
+    tfr_f1_l = via4_on_tfr.enclosed(metal5_drw, tfr_f1_value.um, euclidian)
+    tfr_f1_l.output('TFR.f1', "TFR.f1 : Min. Metal5 over ThinFilmRes enclosure of Via4 is #{tfr_f1_value} um")
+    tfr_f1_l.forget
+
+    # Rule TFR.f2: Min. Metal5 over ThinFilmRes endcap enclosure of Via4 is 0.20 um
+    logger.info('Executing rule TFR.f2')
+    tfr_f2_value = fetch_rule(drc_rules, 'Tfr_f2')
+    tfr_f2_l = via4_on_tfr.enclosed(metal5_drw, tfr_f2_value.um,
+                                    projection, whole_edges,
+                                    one_side_allowed, two_opposite_sides_allowed)
+    tfr_f2_l.output('TFR.f2', "TFR.f2 : Min. Metal5 over ThinFilmRes endcap enclosure of Via4 is #{tfr_f2_value} um")
+    tfr_f2_l.forget
+  end
+
+  via4_on_tfr.forget
+end

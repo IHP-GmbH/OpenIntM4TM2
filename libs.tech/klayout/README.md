@@ -45,6 +45,7 @@ libs.tech/klayout/
 │   │       ├── 6_9_solderbump.drc   # deck: solderbump
 │   │       ├── 6_10_sealring.drc    # deck: sealring
 │   │       ├── 6_11_mim.drc         # deck: mim
+│   │       ├── tfr.drc              # deck: tfr (thin film resistor)
 │   │       ├── 7_3_metalslits.drc   # deck: metalslits
 │   │       ├── 9_1_lbe.drc          # deck: lbe
 │   │       ├── density.drc          # deck: density (opt-in, full-chip only)
@@ -204,6 +205,7 @@ available decks and what they check:
 | `solderbump` | 6.9.1 | Solder-bump opening size, pitch, enclosure, shape |
 | `sealring` | 6.10 | Seal ring integrity, ring and Passiv ring widths, corners, uniqueness, outside structures, via enclosure, design metal to the ring, boundary distance |
 | `mim` | 6.11 | MIM capacitor: width, space, enclosures, per-device min/max area, via coverage, total area |
+| `tfr` | - | Thin film resistor: film width and length window, space, Via4 enclosure by the film and by Metal5, space to Metal4 (its global density, TFR.g, is in `density`) |
 | `metalslits` | 7.3 | Slit size/coverage on wide metal plates |
 | `lbe` | 9.1 | Local back etch size, spacing, keep-outs |
 | `density` | - | Global/local metal, slit and LBE density (opt-in) |
@@ -563,7 +565,7 @@ python -m pytest -q -m "" intm4tm2_tests/test_verification_menu.py \
 
 # DRC rule-deck unit tests (IHP testcases/ convention): run the regression on the
 # committed testcase GDS. One table per rule deck (via4, metaln, mim, copperpillar,
-# solderbump, sealring, fillers, metalslits, lbe, pad, offgrid, angle, density, ...);
+# solderbump, sealring, fillers, metalslits, lbe, tfr, pad, offgrid, angle, density, ...);
 # each table has a <table>_viol and a <table>_clean top cell compared against the
 # GOLDEN expectations. Regenerate a testcase with its gen_*.py before editing it.
 python tech/drc/testing/run_regression.py                 # all tables
