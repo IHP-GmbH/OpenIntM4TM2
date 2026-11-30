@@ -45,7 +45,7 @@ WITHOUT_GIT = "INTM4TM2_TREE_WITHOUT_GIT"
 # (version, sha256 of the selected files), oldest first.
 CONTENT = [
     ("0.8.0", "3f56cb59e2babff92d814cd7c09c66c3e73d94696fab6e1318b8fed856d0c8dd"),
-    ("0.9.0", "74e411bdb06018079f43e7e18b9c8a65a7b7217b993c27ab1b6bc65f035f7135"),
+    ("0.9.0", "8e2595bd08e2b4719f21d5362599894a43c42aae641129cfadb98317294a3ee6"),
 ]
 
 DOCUMENTS = ("*.md", "*.rst", "*.pdf")

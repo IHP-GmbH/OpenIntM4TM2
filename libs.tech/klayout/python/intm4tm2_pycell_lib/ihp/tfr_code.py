@@ -130,7 +130,7 @@ def plan(rules, w, l, rowsAsked):
     avail = w - 2 * d1
     cols = (avail + viaSpace) // colPitch
     if cols < 1:
-        raise ValueError('tfr: w=%g um takes no Via4 cut' % (w / 1000.0))
+        raise ValueError('tfr: w=%g um leaves no room for a Via4 cut. Nothing is drawn.' % (w / 1000.0))
     usedX = cols * viaSize + (cols - 1) * viaSpace
     x0 = d1 + (avail - usedX) // 2 // GRID_NM * GRID_NM
 
@@ -148,7 +148,7 @@ def plan(rules, w, l, rowsAsked):
             break
         rows -= 1
     if rows < 1:
-        raise ValueError('tfr: l=%g um takes no contact row' % (l / 1000.0))
+        raise ValueError('tfr: l=%g um leaves no room for a contact row at each end. Nothing is drawn.' % (l / 1000.0))
 
     return cols, rows, x0, colPitch, rowPitch, d2, l - d2 - rowStack, rowStack
 
