@@ -22,7 +22,7 @@ Tcl interpreter from tkinter. A Python can ship the tkinter package without
 its _tkinter extension; there the library must still register and draw, and
 the callback is skipped. Each run is a fresh interpreter that loads the
 library the way plain-Python callers do (bump_mirror._ensure_pcell_lib) and
-writes three cells: one run as this Python is, one with an import hook that
+writes four cells: one run as this Python is, one with an import hook that
 refuses _tkinter. Cells the callback does not change must be byte-equal
 across the two runs, and one it does change must differ, so the callback is
 shown to still run where tkinter is there.
@@ -62,6 +62,7 @@ SCRIPT = textwrap.dedent("""\
     cells = {
         "cmim": ("cmim", {"Calculate": "C", "w": "10u", "l": "5u"}),
         "cmim_wl": ("cmim", {"w": "10u", "l": "5u"}),
+        "tfr": ("tfr", {"w": "5u", "l": "10u"}),
         "CuPillarPad": ("CuPillarPad", {}),
         "SolderBumpPad": ("SolderBumpPad", {}),
     }
@@ -107,7 +108,7 @@ def runs(tmp_path_factory):
 def test_pcells_draw_without_tkinter(runs):
     (reference, _), (out_dir, stdout) = runs
     assert "tkinter loaded: False" in stdout, stdout
-    for name in ("cmim", "CuPillarPad", "SolderBumpPad"):
+    for name in ("cmim", "tfr", "CuPillarPad", "SolderBumpPad"):
         drawn = (out_dir / f"{name}.gds").read_bytes()
         assert drawn == (reference / f"{name}.gds").read_bytes(), (
             f"{name} drawn without tkinter differs from the reference")

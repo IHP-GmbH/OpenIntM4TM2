@@ -41,6 +41,7 @@ moduleNames = [
         'CuPillarPad_code',
         'SolderBumpPad_code',
         'cmim_code',
+        'tfr_code',
         'bondpad_code',
         'sealring_code'
 ]
