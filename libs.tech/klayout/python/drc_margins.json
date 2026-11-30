@@ -121,6 +121,7 @@
         "topmetal1filler": "fill, placed at the generator's clearance by construction",
         "topmetal2filler": "fill, placed at the generator's clearance by construction",
         "sealring": "seal ring geometry, not a margin of the design",
-        "density": "coverage, in the density report"
+        "density": "coverage, in the density report",
+        "tfr": "thin film resistor rules, not measured yet"
     }
 }

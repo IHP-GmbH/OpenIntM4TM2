@@ -56,14 +56,13 @@ EdgeSeal; and the metal spaces that size the slit.
 
 __version__ = '$Revision: #1 $'
 
-import json
-import os
 import re
 
 from cni.dlo import *
 from .geometry import *
 from .pdk_version import pdk_version
 from .utility_functions import *
+from .rule_values import GRID_NM, RULES_FILE, loadRulesNm
 
 # Seal.f is a 1.00 minimum; the ring is drawn 3.00 from Passiv, the value of
 # the open SG13G2 rule file and of its magic generator.
@@ -72,11 +71,6 @@ PASSIV_SPACE_NM = 3000
 SLIT_VIA_NOTCH_NM = 210
 
 CORNER_STEPS = 4
-GRID_NM = 5
-
-RULES_FILE = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.realpath(__file__)), '..', '..', '..',
-    'tech', 'drc', 'rule_decks', 'interposer_tech_default.json'))
 RULE_KEYS = ('Seal_a', 'Seal_c1', 'Seal_c2', 'Seal_c3', 'Seal_d', 'Seal_e', 'Seal_k', 'Seal_l1',
              'Mn_e', 'TM1_b', 'TM2_b')
 METALS = (('Metal4', 'Mn_e'), ('Metal5', 'Mn_e'), ('TopMetal1', 'TM1_b'), ('TopMetal2', 'TM2_b'))
@@ -87,16 +81,7 @@ FLAGS = ('nil', 't')
 def loadSealRules():
     """Seal rule values in integer nm. A missing file or key, or a value that
     is not a positive multiple of the grid, raises."""
-    with open(RULES_FILE, 'r') as rulesFile:
-        rules = json.load(rulesFile)['rules']
-    missing = [key for key in RULE_KEYS if key not in rules]
-    if missing:
-        raise ValueError(f"sealring: {RULES_FILE} lacks {', '.join(missing)}")
-    values = {key: int(round(rules[key] * 1000)) for key in RULE_KEYS}
-    for key, nm in values.items():
-        if abs(rules[key] * 1000 - nm) > 1e-6 or nm % GRID_NM or nm <= 0:
-            raise ValueError(f"sealring: {key}={rules[key]} is not a positive multiple of {GRID_NM} nm")
-    return values
+    return loadRulesNm(RULES_FILE, RULE_KEYS, 'sealring')
 
 
 def outlineToNm(value, name):

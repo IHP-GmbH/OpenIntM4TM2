@@ -156,7 +156,7 @@ GOLDEN = {
         'deck': 'density',
         'cells': {
             'density_viol': {'M4.j', 'M4Fil.h', 'M5.k', 'M5Fil.k', 'TM1.c', 'TM2.d',
-                             'LBE.i', 'Slt.i_M4'},
+                             'LBE.i', 'Slt.i_M4', 'TFR.g'},
             'density_clean': set(),
             'density_sanity_viol': {'DEN.BND.1', 'DEN.BND.2', 'DEN.BND.3'},
             'density_sanity_clean': set(),
@@ -412,11 +412,29 @@ GOLDEN = {
             'topmetal2filler_clean': set(),
         },
     },
+    'tfr': {
+        'deck': 'tfr',
+        'cells': {
+            'tfr_viol':  {'TFR.a', 'TFR.a1', 'TFR.b', 'TFR.b1', 'TFR.c',
+                          'TFR.d1', 'TFR.d2', 'TFR.e', 'TFR.f1', 'TFR.f2'},
+            'tfr_clean': set(),
+        },
+        # TFR.e has four structures (apart, under, touching, fill): one marker
+        # each, so a term that stops seeing one of them shows here.
+        'counts': {
+            'tfr_viol': {'TFR.e': 4},
+        },
+    },
     'via4': {
         'deck': 'via4',
         'cells': {
             'via4_viol':  {'V4.b1', 'V4.c1', 'M5.c1'},
             'via4_clean': set(),
+        },
+        # Six V4.c1 markers, one of them the half of a cut that lands off the
+        # film: a deck that dropped whole cuts touching the film would read five.
+        'counts': {
+            'via4_viol': {'V4.c1': 6},
         },
     },
 }
@@ -433,13 +451,6 @@ GOLDEN['sealring']['defines'] = {
 # set exactly equal the full deck registry, so a NEW deck cannot be added
 # without either a fixture in GOLDEN or an explicit acknowledgement here.
 KNOWN_UNTESTED_DECKS = frozenset({'topvia1', 'topmetal1', 'topvia2', 'passiv'})
-
-# Coverage debt, distinct from the fixture debt above: ThinFilmRes (layer 146)
-# is present in the module layer map but has no geometry deck, so its rule
-# family is unchecked. That is a different gap from a deck without a fixture,
-# and the deck-registry check above cannot see it: registered-vs-on-disk
-# completeness is not coverage-vs-oracle completeness. Preexisting and
-# inherited; a ThinFilmRes deck is the natural next addition.
 
 
 def run_table(table: str, spec: dict, unit_dir: Path, run_dir: Path,

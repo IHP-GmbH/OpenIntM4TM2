@@ -23,7 +23,7 @@ AVAILABLE_DECKS = (
     'topmetal1', 'topmetal1filler',
     'topvia2', 'topmetal2', 'topmetal2filler',
     'passiv', 'pad', 'copperpillar', 'solderbump', 'ubm_floor',
-    'sealring', 'mim', 'metalslits', 'lbe',
+    'sealring', 'mim', 'tfr', 'metalslits', 'lbe',
     'density',
 )
 

@@ -7,12 +7,13 @@ with intentional PASS / FAIL structures labeled by text on layer 63/0.
 
 The layout has four top cells, each checked as a whole by run_regression.py:
   - density_viol        : expects {M4.j, M4Fil.h, M5.k, M5Fil.k, TM1.c, TM2.d,
-                                   LBE.i, Slt.i_M4}
+                                   LBE.i, Slt.i_M4, TFR.g}
   - density_clean       : all four metals at ~45% coverage, plus legal-side
-                          coverage for the two omission-tested rules: an LBE
-                          region at 19% (below the 20% LBE.i cap) and a
-                          100x100 M4 plate with 7% slit coverage (above the
-                          6% Slt.i_M4 minimum) -> expects {}
+                          coverage for the three omission-tested rules: an
+                          LBE region at 19% (below the 20% LBE.i cap), a
+                          ThinFilmRes region at 45% (below the 50% TFR.g cap)
+                          and a 100x100 M4 plate with 7% slit coverage (above
+                          the 6% Slt.i_M4 minimum) -> expects {}
   - density_sanity_viol : two prBoundary + two EdgeSeal boundary polygons of
                           differing areas -> expects {DEN.BND.1, DEN.BND.2,
                           DEN.BND.3}. This cell must be run with the extra
@@ -70,6 +71,7 @@ L_M5 = (67, 0)
 L_TM1 = (126, 0)
 L_TM2 = (134, 0)
 L_LBE = (157, 0)
+L_TFR = (146, 0)
 L_TEXT = (63, 0)
 
 CHIP = 800.0         # chip edge for the single-window cells (um)
@@ -102,6 +104,7 @@ def build():
     tm1 = layout.layer(*L_TM1)
     tm2 = layout.layer(*L_TM2)
     lbe = layout.layer(*L_LBE)
+    tfr = layout.layer(*L_TFR)
     tx = layout.layer(*L_TEXT)
 
     # ---- density_viol ----------------------------------------------------- #
@@ -133,6 +136,10 @@ def build():
     # LBE 30%: 800x240 box -> LBE.i (> 20%)
     _box(viol, lbe, 0.0, 0.0, CHIP, 240.0)
     _text(viol, tx, 10.0, 245.0, "LBE 30% -> LBE.i")
+
+    # ThinFilmRes 60%: 800x480 box -> TFR.g (> 50%)
+    _box(viol, tfr, 0.0, 0.0, CHIP, 480.0)
+    _text(viol, tx, 10.0, 485.0, "TFR 60% -> TFR.g")
 
     # ---- density_clean ---------------------------------------------------- #
     clean = layout.create_cell("density_clean")
@@ -169,6 +176,10 @@ def build():
     # Legal LBE coverage: 800x152 = 121600 um^2 = 19.0% < 20% cap.
     _box(clean, lbe, 0.0, 0.0, CHIP, 152.0)
     _text(clean, tx, 10.0, 157.0, "LBE 19% -> LBE.i legal")
+
+    # Legal ThinFilmRes coverage: 800x360 = 288000 um^2 = 45.0% < 50% cap.
+    _box(clean, tfr, 0.0, 0.0, CHIP, 360.0)
+    _text(clean, tx, 10.0, 365.0, "TFR 45% -> TFR.g legal")
 
     # ---- density_sanity_viol ---------------------------------------------- #
     # Needs -rd density_sanity=true. Two prBoundary boxes of clearly different

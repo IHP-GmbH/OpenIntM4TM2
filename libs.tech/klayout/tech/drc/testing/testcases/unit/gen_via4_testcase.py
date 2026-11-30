@@ -9,6 +9,10 @@ The layout has two top cells, each checked as a whole by run_regression.py:
   - via4_viol : one violating structure per rule  -> expects {V4.b1, V4.c1, M5.c1}
   - via4_clean: the corresponding legal structures -> expects {} (also guards V4.a/b/c/c2)
 
+Both cells carry a ThinFilmRes structure for the Metal4 miss branch of V4.c1, which
+subtracts the film: a cut fully on the film is a legal thin film resistor contact and
+stays clean, a cut only half on it keeps reporting the half that lands on nothing.
+
 via4_clean also carries a via with a grossly deficient enclosure placed *inside* an
 EdgeSeal box. All four enclosure rules (V4.c/V4.c1/V4.c2/M5.c1) run on the
 seal-excluded derivations, so that via is dropped and the cell stays clean; if any
@@ -30,6 +34,7 @@ L_VIA4 = (66, 0)
 L_METAL4 = (50, 0)
 L_METAL5 = (67, 0)
 L_EDGESEAL = (39, 0)
+L_TFR = (146, 0)
 L_TEXT = (63, 0)
 
 VIA = 0.19       # Vn_a : via cut size (um)
@@ -70,6 +75,7 @@ def build():
     m4 = layout.layer(*L_METAL4)
     m5 = layout.layer(*L_METAL5)
     es = layout.layer(*L_EDGESEAL)
+    tf = layout.layer(*L_TFR)
     tx = layout.layer(*L_TEXT)
 
     # ---- violating structures -------------------------------------------- #
@@ -93,6 +99,15 @@ def build():
     ox = 2 * STRIDE
     _via_ll(viol, v4, ox, 0.0)
     _text(viol, tx, ox, VIA + 0.3, "V4.c1/M5.c1 FAIL (no metal)")
+
+    # V4.c1 FAIL: via reaching only halfway onto a ThinFilmRes body, with a proper
+    # Metal5 landing. The Metal4 miss branch subtracts the film rather than dropping
+    # whole cuts, so the half that lands on nothing is still reported.
+    ox = 3 * STRIDE
+    _box(viol, tf, ox, 0.0, ox + 3.0, 3.0)
+    _via_ll(viol, v4, ox + 3.0 - VIA / 2, 1.0)
+    _cover(viol, m5, ox + 3.0 - VIA / 2, 1.0, ox + 3.0 + VIA / 2, 1.0 + VIA)
+    _text(viol, tx, ox, 3.3, "V4.c1 FAIL (half off the film)")
 
     # ---- clean structures ------------------------------------------------ #
     clean = layout.create_cell("via4_clean")
@@ -135,6 +150,16 @@ def build():
         _box(clean, m, ox - 0.002, -0.002, ox + VIA + 0.002, VIA + 0.002)
     _box(clean, es, ox - 0.5, -0.5, ox + VIA + 0.5, VIA + 0.5)
     _text(clean, tx, ox, VIA + 0.3, "V4.c/c2 seal-excluded PASS")
+
+    # V4.c1 PASS: via landing on a ThinFilmRes body with no Metal4 at all. The film
+    # sits at the Metal4 level and is the bottom plate of a thin film resistor
+    # contact, so the Metal4 miss branch exempts it; its enclosure is TFR.d1/d2,
+    # checked by the tfr deck. Metal5 above it keeps M5.c1 quiet.
+    ox = 5 * STRIDE
+    _box(clean, tf, ox, 0.0, ox + 3.0, 3.0)
+    _via_ll(clean, v4, ox + 1.0, 1.0)
+    _cover(clean, m5, ox + 1.0, 1.0, ox + 1.0 + VIA, 1.0 + VIA)
+    _text(clean, tx, ox, 3.3, "V4.c1 PASS (Via4 on ThinFilmRes)")
 
     return layout
 
