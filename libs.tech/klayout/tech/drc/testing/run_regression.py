@@ -419,12 +419,22 @@ GOLDEN = {
                           'TFR.d1', 'TFR.d2', 'TFR.e', 'TFR.f1', 'TFR.f2'},
             'tfr_clean': set(),
         },
+        # TFR.e has four structures (apart, under, touching, fill): one marker
+        # each, so a term that stops seeing one of them shows here.
+        'counts': {
+            'tfr_viol': {'TFR.e': 4},
+        },
     },
     'via4': {
         'deck': 'via4',
         'cells': {
             'via4_viol':  {'V4.b1', 'V4.c1', 'M5.c1'},
             'via4_clean': set(),
+        },
+        # Six V4.c1 markers, one of them the half of a cut that lands off the
+        # film: a deck that dropped whole cuts touching the film would read five.
+        'counts': {
+            'via4_viol': {'V4.c1': 6},
         },
     },
 }

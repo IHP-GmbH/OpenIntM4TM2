@@ -9,12 +9,11 @@ The layout has four top cells, each checked as a whole by run_regression.py:
   - density_viol        : expects {M4.j, M4Fil.h, M5.k, M5Fil.k, TM1.c, TM2.d,
                                    LBE.i, Slt.i_M4, TFR.g}
   - density_clean       : all four metals at ~45% coverage, plus legal-side
-                          coverage for the two omission-tested rules: an LBE
-                          region at 19% (below the 20% LBE.i cap), a
+                          coverage for the three omission-tested rules: an
+                          LBE region at 19% (below the 20% LBE.i cap), a
                           ThinFilmRes region at 45% (below the 50% TFR.g cap)
-                          and a
-                          100x100 M4 plate with 7% slit coverage (above the
-                          6% Slt.i_M4 minimum) -> expects {}
+                          and a 100x100 M4 plate with 7% slit coverage (above
+                          the 6% Slt.i_M4 minimum) -> expects {}
   - density_sanity_viol : two prBoundary + two EdgeSeal boundary polygons of
                           differing areas -> expects {DEN.BND.1, DEN.BND.2,
                           DEN.BND.3}. This cell must be run with the extra

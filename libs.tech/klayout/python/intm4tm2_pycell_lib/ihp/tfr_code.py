@@ -22,200 +22,195 @@
 # level.  Current runs along l: each end of the body carries rows of Via4 up
 # to a Metal5 landing, and those two landings are the terminals PLUS (at
 # y = 0) and MINUS (at y = l).  Metal5 is flush with the film across the
-# width and overhangs it at the ends, so a terminal can be routed to.  The
-# cell draws no Metal4: Metal4 may neither touch the film nor run under it.
+# width and reaches 0.2 um past each end of it, so a terminal can be routed
+# to.  The cell draws no Metal4: Metal4 may neither touch the film nor run
+# under it.
 #
-# The geometry is built to the rules of the tfr deck (tfr.drc), whose values
-# this cell reads from intm4tm2_tech.json:
+# The geometry is built to the rules of the tfr deck (tfr.drc), read from the
+# same rule file the deck reads (interposer_tech_default.json):
 #
-#     TFR.a  / TFR.a1    min / max film width                tfr_minW / tfr_maxW
-#     TFR.b  / TFR.b1    min / max film length               tfr_minL / tfr_maxL
+#     TFR.a  / TFR.a1    min / max film width                Tfr_a  / Tfr_a1
+#     TFR.b  / TFR.b1    min / max film length               Tfr_b  / Tfr_b1
 #     TFR.d1 / TFR.d2    film enclosure of Via4, side / end  Tfr_d1 / Tfr_d2
 #     TFR.f1 / TFR.f2    Metal5 enclosure of Via4, side/end  Tfr_f1 / Tfr_f2
 #
-# Three of the rules belong to the design that places the device rather than
-# to the cell: TFR.c (film to film), TFR.e (film to Metal4) and TFR.g (global
-# film density).
+# and to the Via4 and Metal5 rules the cuts and landings fall under (V4.a,
+# V4.b, V4.b1, M5.b, M5.e, M5.f).  Three of the tfr rules belong to the design
+# that places the device rather than to the cell: TFR.c (film to film), TFR.e
+# (film to Metal4) and TFR.g (global film density).
 #
-# Resistance of the body, lengths in um:
+# The label states the resistance of the body, lengths in um:
 #
 #     R = tfr_rspec * l / (w + tfr_lwd)
 #
-# which is the expression of the tfr model card (libs.tech/ngspice/models).
-# The contact rows are sized by geometry, not by a resistance target.
+# with tfr_rspec (sheet resistance, Ohm/sq) and tfr_lwd (width bias) from
+# intm4tm2_tech.json.  No simulation model ships with the cell yet.
+#
+# Geometry is computed in integer nm, so every edge lands on the 5 nm grid.
 #
 ########################################################################
 __version__ = '$Revision: #1 $'
+
+import json
+import os
 
 from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
 
-# How far Metal5 reaches past the end of the film.  The rules only set a lower
-# bound on it, through TFR.f2 on the outer edge of the via row; this is that
-# bound, so the landing ends where the endcap enclosure allows it to.
-M5_OVERHANG = 0.20
+RULES_FILE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), '..', '..', '..',
+    'tech', 'drc', 'rule_decks', 'interposer_tech_default.json'))
+RULE_KEYS = ('Tfr_a', 'Tfr_a1', 'Tfr_b', 'Tfr_b1', 'Tfr_d1', 'Tfr_d2', 'Tfr_f1', 'Tfr_f2',
+             'Vn_a', 'Vn_b', 'Vn_b1', 'Mn_b', 'Mn_e', 'Mn_e_w', 'Mn_e_cr',
+             'Mn_f', 'Mn_f_w', 'Mn_f_cr')
+GRID_NM = 5
+
+# How far each Metal5 landing reaches past its end of the film.  A routing
+# choice, not a rule: TFR.f2 alone would stop the landing 0.10 um past the
+# film, since the outer cut row sits TFR.d2 inside it.
+M5_OVERHANG_NM = 200
 
 
-def CbTfrCalc(calc, r, l, w, techparams):
-    """Body resistance of the film, lengths in um and resistance in Ohm.
+def loadTfrRules():
+    """Rule values the cell is drawn to, in integer nm.  A missing file or key,
+    or a value off the 5 nm grid, raises."""
+    with open(RULES_FILE, 'r') as rulesFile:
+        rules = json.load(rulesFile)['rules']
+    missing = [key for key in RULE_KEYS if key not in rules]
+    if missing:
+        raise ValueError(f"tfr: {RULES_FILE} lacks {', '.join(missing)}")
+    values = {key: int(round(rules[key] * 1000)) for key in RULE_KEYS}
+    for key, nm in values.items():
+        if abs(rules[key] * 1000 - nm) > 1e-6 or nm % GRID_NM or nm <= 0:
+            raise ValueError(f"tfr: {key}={rules[key]} is not a positive multiple of {GRID_NM} nm")
+    return values
 
-    'R' returns the resistance of a given w and l; 'l' and 'w' return the
-    dimension that produces the requested r.
+
+def tfrResistance(w, l, techparams):
+    """Body resistance in Ohm of a film w by l um."""
+    return float(techparams['tfr_rspec']) * l / (w + float(techparams['tfr_lwd']))
+
+
+def toNm(value, name):
+    """A length parameter such as '2.5u' in integer nm; off the grid raises."""
+    um = Numeric(value) * 1e6
+    nm = int(round(um * 1000))
+    if abs(um * 1000 - nm) > 1e-3 or nm % GRID_NM:
+        raise ValueError(f"tfr: {name}={um:g} um is not on the {GRID_NM} nm grid")
+    return nm
+
+
+def metal5Space(rules, height, run):
+    """Minimum space between the two landings, each `height` nm tall, facing
+    each other over a run of `run` nm: M5.b, or the wide-metal space M5.e or
+    M5.f once the landings are wide and long enough for those to apply.  The
+    thresholds are taken inclusively, so the cell never sits on the edge of
+    a rule's condition."""
+    if height >= rules['Mn_f_w'] and run >= rules['Mn_f_cr']:
+        return rules['Mn_f']
+    if height >= rules['Mn_e_w'] and run >= rules['Mn_e_cr']:
+        return rules['Mn_e']
+    return rules['Mn_b']
+
+
+def plan(rules, w, l, rowsAsked):
+    """Where the cuts go, for a film w by l nm.
+
+    Returns (cols, rows, x0, colPitch, rowPitch, plusY, minusY, rowStack):
+    cut columns across the width from x0, rows per terminal, the y of the
+    lowest row of each terminal, and the height of one terminal's rows.
     """
-    rspec = float(techparams['tfr_rspec'])
-    lwd = float(techparams['tfr_lwd'])
+    viaSize, viaSpace, rowSpace = rules['Vn_a'], rules['Vn_b'], rules['Vn_b1']
+    d1, d2, f2 = rules['Tfr_d1'], rules['Tfr_d2'], rules['Tfr_f2']
 
-    if calc == 'R':
-        return rspec * l / (w + lwd)
-    if calc == 'l':
-        return r * (w + lwd) / rspec
-    if calc == 'w':
-        return rspec * l / r - lwd
+    # Cuts across the width, as many as TFR.d1 leaves room for, centred so the
+    # two side enclosures differ by one grid step at most.
+    colPitch = viaSize + viaSpace
+    avail = w - 2 * d1
+    cols = (avail + viaSpace) // colPitch
+    if cols < 1:
+        raise ValueError('tfr: w=%g um takes no Via4 cut' % (w / 1000.0))
+    usedX = cols * viaSize + (cols - 1) * viaSpace
+    x0 = d1 + (avail - usedX) // 2 // GRID_NM * GRID_NM
 
-    raise ValueError('CbTfrCalc: calc must be R, l or w, got %r' % (calc,))
+    # Rows along the length.  Between rows the space is V4.b1, the array
+    # space, so a terminal stays legal however many cuts it holds.  The row
+    # count is cut back until the two landings keep their Metal5 space, which
+    # grows with the landings (M5.e, M5.f).
+    rowPitch = viaSize + rowSpace
+    rows = max(1, rowsAsked)
+    while rows >= 1:
+        rowStack = rows * viaSize + (rows - 1) * rowSpace
+        landing = M5_OVERHANG_NM + d2 + rowStack + f2
+        gap = l - 2 * (d2 + rowStack + f2)
+        if gap >= metal5Space(rules, landing, w):
+            break
+        rows -= 1
+    if rows < 1:
+        raise ValueError('tfr: l=%g um takes no contact row' % (l / 1000.0))
+
+    return cols, rows, x0, colPitch, rowPitch, d2, l - d2 - rowStack, rowStack
 
 
 class tfr(DloGen):
 
     @classmethod
     def defineParamSpecs(self, specs):
-        # define parameters and default values
-        techparams = specs.tech.getTechParams()
+        rules = loadTfrRules()
 
-        CDFVersion = techparams['CDFVersion']
-
-        defW = float(techparams['tfr_minW'])
-        defL = float(techparams['tfr_minL'])
-
-        specs('cdf_version', CDFVersion, 'CDF Version')
-        specs('Display', 'Selected', 'Display', ChoiceConstraint(['All', 'Selected']))
-        specs('model', techparams['tfr_model'], 'Model name')
-
-        R = CbTfrCalc('R', 0, defL, defW, techparams)
-        specs('R', eng_string(R), 'R (from w and l)')
-
-        specs('w', eng_string(defW * 1e-6), 'Width')
-        specs('l', eng_string(defL * 1e-6), 'Length')
+        specs('w', eng_string(rules['Tfr_a'] * 1e-9), 'Width')
+        specs('l', eng_string(rules['Tfr_b'] * 1e-9), 'Length')
         specs('contactRows', '1', 'Contact rows per terminal')
-
-        specs('Rspec', techparams['tfr_rspec'], 'Rspec [Ohm/sq]')
-        specs('Wmin', techparams['tfr_minW'], 'Wmin [um]')
-        specs('Wmax', techparams['tfr_maxW'], 'Wmax [um]')
-        specs('Lmin', techparams['tfr_minL'], 'Lmin [um]')
-        specs('Lmax', techparams['tfr_maxL'], 'Lmax [um]')
-        specs('tc1', techparams['tfr_tc1'], 'tc1 [1/K]')
-
-        specs('m', '1', 'Multiplier')
-        specs('trise', '', 'Temp rise from ambient')
 
     def setupParams(self, params):
         # process parameter values entered by user
-        techparams = self.tech.getTechParams()
-        self.minW = float(techparams['tfr_minW'])
-        self.maxW = float(techparams['tfr_maxW'])
-        self.minL = float(techparams['tfr_minL'])
-        self.maxL = float(techparams['tfr_maxL'])
-        eps = float(techparams['epsilon1'])
+        self.rules = loadTfrRules()
+        rules = self.rules
 
-        self.w = Numeric(params['w']) * 1e6
-        self.l = Numeric(params['l']) * 1e6
-        self.contactRows = max(1, int(Numeric(params['contactRows'])))
+        self.w = toNm(params['w'], 'w')
+        self.l = toNm(params['l'], 'l')
+        self.contactRows = int(Numeric(params['contactRows']))
 
         # TFR.a/a1 and TFR.b/b1.  Out of that window the device is no longer
-        # the one the model describes, so this is an error rather than a
-        # silent clamp: clamping would report an R the layout does not have.
-        if self.w < self.minW - eps or self.w > self.maxW + eps:
+        # the one the rules describe, so this is an error rather than a silent
+        # clamp: clamping would label a resistance the layout does not have.
+        if not rules['Tfr_a'] <= self.w <= rules['Tfr_a1']:
             raise ValueError('tfr: w=%g um is outside the %g to %g um range'
-                             % (self.w, self.minW, self.maxW))
-        if self.l < self.minL - eps or self.l > self.maxL + eps:
+                             % (self.w / 1000.0, rules['Tfr_a'] / 1000.0, rules['Tfr_a1'] / 1000.0))
+        if not rules['Tfr_b'] <= self.l <= rules['Tfr_b1']:
             raise ValueError('tfr: l=%g um is outside the %g to %g um range'
-                             % (self.l, self.minL, self.maxL))
+                             % (self.l / 1000.0, rules['Tfr_b'] / 1000.0, rules['Tfr_b1'] / 1000.0))
 
-        self.R = eng_string(CbTfrCalc('R', 0, self.l, self.w, techparams))
+        self.R = eng_string(tfrResistance(self.w / 1000.0, self.l / 1000.0, self.tech.getTechParams()))
 
     def genLayout(self):
-        # getGridResolution() returns 0.0 here, exactly as in the
-        # IHP-Open-PDK reference implementation; GridFix() therefore works
-        # on the 'grid' tech parameter fallback.  Kept for parity with cmim.
-        self.grid = self.tech.getGridResolution()
-        self.techparams = self.tech.getTechParams()
-        self.epsilon = self.techparams['epsilon1']
+        rules = self.rules
+        um = lambda nm: nm / 1000.0
+        cols, rows, x0, colPitch, rowPitch, plusY, minusY, rowStack = plan(
+            rules, self.w, self.l, self.contactRows)
+        viaSize = rules['Vn_a']
+        f2 = rules['Tfr_f2']
 
-        Rect(Layer('ThinFilmRes'), Box(0, 0, self.w, self.l))
+        Rect(Layer('ThinFilmRes'), Box(0, 0, um(self.w), um(self.l)))
 
-        self.generateVias()
-        self.createPins()
-
-        # now draw the label
-        labeltext = 'r=' + self.R
-        labell = min(self.l, self.w) / 10.0
-        labelpos = Point(self.w / 2, self.l / 2)
-        dbCreateLabel(self, Layer('TEXT'), labelpos, labeltext, 'lowerCenter', 'R90', Font.EURO_STYLE, labell)
-        dbCreateLabel(self, Layer('TEXT'), labelpos, 'tfr', 'upperCenter', 'R90', Font.EURO_STYLE, labell)
-
-    def createPins(self):
-        self.addPin('PLUS', 'PLUS', self.plusMetal.getBBox(), Layer('Metal5', 'pin'))
-        self.addPin('MINUS', 'MINUS', self.minusMetal.getBBox(), Layer('Metal5', 'pin'))
-
-    def generateVias(self):
-        tp = self.techparams
-        viaSize = tp['Vn_a']
-        viaSpace = tp['Vn_b']
-        # Min Via4 space inside arrays larger than 3x3 (V4.b1).  Used between
-        # contact rows, so that a terminal stays legal however many cuts the
-        # width takes.
-        rowSpace = tp['Vn_b1']
-        # Min Metal5 space (M5.b): what the two landings keep from each other,
-        # and therefore what limits the number of contact rows on a short body.
-        m5Space = tp['Mn_b']
-        d1, d2 = tp['Tfr_d1'], tp['Tfr_d2']
-        f1, f2 = tp['Tfr_f1'], tp['Tfr_f2']
-
-        # Cuts across the width, as many as TFR.d1 leaves room for, centred so
-        # both side enclosures come out the same.  GridFix rounds down, which
-        # can only move the row further inside the film.
-        colPitch = viaSize + viaSpace
-        avail = self.w - 2 * d1
-        cols = fix((avail + viaSpace) / colPitch + self.epsilon)
-        if cols < 1:
-            raise ValueError('tfr: w=%g um takes no Via4 row' % self.w)
-
-        usedX = cols * viaSize + (cols - 1) * viaSpace
-        x0 = GridFix(d1 + (avail - usedX) / 2.0)
-
-        # Rows along the length.  The two landings have to keep M5.b from each
-        # other, which is what caps the row count on a short body.
-        rowPitch = viaSize + rowSpace
-        maxStack = (self.l - m5Space) / 2.0 - d2 - f2
-        maxRows = fix((maxStack + rowSpace) / rowPitch + self.epsilon)
-        if maxRows < 1:
-            raise ValueError('tfr: l=%g um takes no contact row' % self.l)
-        if self.contactRows > maxRows:
-            self.contactRows = maxRows
-
-        usedY = self.contactRows * viaSize + (self.contactRows - 1) * rowSpace
-
-        plusBase = GridFix(d2)
-        minusBase = GridFix(self.l - d2 - usedY)
-
-        for base in (plusBase, minusBase):
-            for row in range(self.contactRows):
-                y = GridFix(base + row * rowPitch)
+        for base in (plusY, minusY):
+            for row in range(rows):
+                y = base + row * rowPitch
                 for col in range(cols):
-                    x = GridFix(x0 + col * colPitch)
-                    Rect(Layer('Via4'), Box(x, y, x + viaSize, y + viaSize))
+                    x = x0 + col * colPitch
+                    Rect(Layer('Via4'), Box(um(x), um(y), um(x + viaSize), um(y + viaSize)))
 
-        # Metal5 landings, derived from where the cuts actually landed rather
-        # than from where they were asked to go.  Flush with the film across
-        # the width: the cuts sit TFR.d1 inside the film edge and TFR.f1 is
-        # the same value, so a flush landing already meets the side enclosure.
-        m5Left = min(0.0, x0 - f1)
-        m5Right = max(self.w, x0 + usedX + f1)
+        # Metal5 landings, flush with the film across the width: the cuts sit
+        # at least TFR.d1 inside the film edge and TFR.f1 is the same value,
+        # so a flush landing already meets the side enclosure.
+        plus = Rect(Layer('Metal5'), Box(0, um(-M5_OVERHANG_NM), um(self.w), um(plusY + rowStack + f2)))
+        minus = Rect(Layer('Metal5'), Box(0, um(minusY - f2), um(self.w), um(self.l + M5_OVERHANG_NM)))
 
-        self.plusMetal = Rect(Layer('Metal5'),
-                              Box(m5Left, min(-M5_OVERHANG, plusBase - f2),
-                                  m5Right, plusBase + usedY + f2))
-        self.minusMetal = Rect(Layer('Metal5'),
-                               Box(m5Left, minusBase - f2,
-                                   m5Right, max(self.l + M5_OVERHANG, minusBase + usedY + f2)))
+        self.addPin('PLUS', 'PLUS', plus.getBBox(), Layer('Metal5', 'pin'))
+        self.addPin('MINUS', 'MINUS', minus.getBBox(), Layer('Metal5', 'pin'))
+
+        labell = um(min(self.l, self.w)) / 10.0
+        labelpos = Point(um(self.w) / 2, um(self.l) / 2)
+        dbCreateLabel(self, Layer('TEXT'), labelpos, 'r=' + self.R, 'lowerCenter', 'R90', Font.EURO_STYLE, labell)
+        dbCreateLabel(self, Layer('TEXT'), labelpos, 'tfr', 'upperCenter', 'R90', Font.EURO_STYLE, labell)

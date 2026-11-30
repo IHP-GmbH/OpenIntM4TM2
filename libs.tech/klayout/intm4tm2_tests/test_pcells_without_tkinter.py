@@ -22,7 +22,7 @@ Tcl interpreter from tkinter. A Python can ship the tkinter package without
 its _tkinter extension; there the library must still register and draw, and
 the callback is skipped. Each run is a fresh interpreter that loads the
 library the way plain-Python callers do (bump_mirror._ensure_pcell_lib) and
-writes four cells: one run as this Python is, one with an import hook that
+writes the cells below: one run as this Python is, one with an import hook that
 refuses _tkinter. Cells the callback does not change must be byte-equal
 across the two runs, and one it does change must differ, so the callback is
 shown to still run where tkinter is there.

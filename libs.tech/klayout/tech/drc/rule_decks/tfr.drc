@@ -109,7 +109,9 @@ if BEOL
     # The end enclosure is the one along the current path; the side pair may sit at
     # the smaller TFR.d1. Expressed the way the deck writes every endcap rule: a
     # deficiency on one side or on two opposite sides is allowed, which is what makes
-    # the check independent of how the device is oriented.
+    # the check independent of how the device is oriented. A cut with one short end
+    # and both sides at the endcap value or more therefore passes: its sides are then
+    # the endcap pair, as for the same device turned a quarter.
     logger.info('Executing rule TFR.d2')
     tfr_d2_value = fetch_rule(drc_rules, 'Tfr_d2')
     tfr_d2_l = via4_drw.enclosed(thinfilmres_drw, tfr_d2_value.um,
@@ -119,18 +121,21 @@ if BEOL
     tfr_d2_l.forget
 
     # Rule TFR.e: Min. ThinFilmRes space to Metal4 is 0.60 um
+    # Metal4 here is drawn Metal4 and Metal4 fill alike: both are fabricated.
     # Two parts, because the rule forbids two different things: separation covers
-    # anything closer than the limit, edge contact included, and the overlap term
-    # covers Metal4 running under the film, which no separation check can see.
+    # anything closer than the limit, and the second term covers Metal4 that runs
+    # under the film or touches its edge, where there is no gap to measure.
     logger.info('Executing rule TFR.e')
     tfr_e_value = fetch_rule(drc_rules, 'Tfr_e')
-    tfr_e_l1 = thinfilmres_drw.separation(metal4_drw, tfr_e_value.um, euclidian).polygons
-    tfr_e_l2 = thinfilmres_drw.and(metal4_drw)
+    tfr_e_metal4 = metal4_drw.join(metal4_filler)
+    tfr_e_l1 = thinfilmres_drw.separation(tfr_e_metal4, tfr_e_value.um, euclidian).polygons
+    tfr_e_l2 = tfr_e_metal4.interacting(thinfilmres_drw)
     tfr_e_l = tfr_e_l1.join(tfr_e_l2)
     tfr_e_l.output('TFR.e', "TFR.e : Min. ThinFilmRes space to Metal4 is #{tfr_e_value} um, and Metal4 may not touch or underlie the film")
     tfr_e_l1.forget
     tfr_e_l2.forget
     tfr_e_l.forget
+    tfr_e_metal4.forget
 
     # Rule TFR.f1: Min. Metal5 over ThinFilmRes enclosure of Via4 is 0.07 um
     # Scoped to the cuts on the film. A cut with no Metal5 at all is left to the

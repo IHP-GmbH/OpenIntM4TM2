@@ -52,6 +52,7 @@ import klayout.db as db
 L_TFR = (146, 0)
 L_VIA4 = (66, 0)
 L_METAL4 = (50, 0)
+L_METAL4_FILL = (50, 22)
 L_METAL5 = (67, 0)
 L_TEXT = (63, 0)
 
@@ -94,6 +95,7 @@ def build():
     tf = layout.layer(*L_TFR)
     v4 = layout.layer(*L_VIA4)
     m4 = layout.layer(*L_METAL4)
+    m4f = layout.layer(*L_METAL4_FILL)
     m5 = layout.layer(*L_METAL5)
     tx = layout.layer(*L_TEXT)
 
@@ -175,6 +177,19 @@ def build():
     _via(viol, v4, ox + 0.5, 0.5)
     _landing(viol, m5, ox + 0.5, 0.5, 0.10, 0.10)
     _text(viol, tx, ox, 5.5, "TFR.f2 FAIL (endcap 0.10 x2)")
+
+    # TFR.e FAIL, touching: Metal4 abutting the film edge, neither apart nor under.
+    ox = 11 * STRIDE
+    _box(viol, tf, ox, 0.0, ox + 5.0, 5.0)
+    _box(viol, m4, ox + 5.0, 0.0, ox + 6.0, 5.0)
+    _text(viol, tx, ox, 5.5, "TFR.e FAIL (Metal4 touching)")
+
+    # TFR.e FAIL, fill: Metal4 filler 0.30 from the film. Fill is fabricated
+    # Metal4 like any other, so the rule holds it off the film too.
+    ox = 12 * STRIDE
+    _box(viol, tf, ox, 0.0, ox + 5.0, 5.0)
+    _box(viol, m4f, ox + 5.3, 0.0, ox + 6.3, 1.0)
+    _text(viol, tx, ox, 5.5, "TFR.e FAIL (Metal4 fill 0.30)")
 
     # ---- clean structures ------------------------------------------------ #
     clean = layout.create_cell("tfr_clean")

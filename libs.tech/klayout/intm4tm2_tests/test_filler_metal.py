@@ -95,6 +95,9 @@ def _build_design(path: Path, with_prboundary: bool) -> None:
         x += 6
     box(50, 22, 160, 20, 162, 22)
     box(50, 23, 150, 150, 180, 180)
+    # A thin film resistor film in open Metal4 area: TFR.e keeps all Metal4,
+    # fill included, 0.60 um off it.
+    box(146, 0, 160, 40, 180, 100)
 
     # Metal5: a block plus a line field, so both metals get non-trivial coverage.
     box(67, 0, 20, 140, 80, 180)
@@ -191,6 +194,31 @@ def test_metal_fill_clears_filler_and_density_decks(with_prboundary, tmp_path):
         d = _density(combined, metal_layer)
         assert DENSITY_MIN <= d <= DENSITY_MAX, \
             f"{name} drawn+fill density {d:.1f}% outside [{DENSITY_MIN}, {DENSITY_MAX}] %"
+
+
+@pytest.mark.skipif(KLAYOUT_BIN is None, reason="klayout binary not on PATH")
+def test_metal4_fill_keeps_tfr_e_off_the_film(tmp_path):
+    design = tmp_path / "design.gds"
+    fill_only = tmp_path / "fill_only.gds"
+    _build_design(design, with_prboundary=False)
+    _run_macro(design, fill_only, tmp_path)
+
+    tfr_e = json.loads(TECH_JSON.read_text())["rules"]["Tfr_e"]
+    dly = kdb.Layout()
+    dly.read(str(design))
+    film = kdb.Region(dly.top_cell().begin_shapes_rec(dly.find_layer(146, 0)))
+    fly = kdb.Layout()
+    fly.read(str(fill_only))
+    ftop = fly.top_cell()
+    m4_fill = kdb.Region(ftop.begin_shapes_rec(fly.find_layer(50, 22)))
+    m5_fill = kdb.Region(ftop.begin_shapes_rec(fly.find_layer(67, 22)))
+    halo = int(round(tfr_e / dly.dbu)) - 1
+    assert (film.sized(halo) & m4_fill).is_empty(), "Metal4 fill closer to the film than TFR.e"
+    # Only Metal4 is held off: Metal5 still fills over the film, and Metal4
+    # still fills just outside the halo, so the check above is not vacuous.
+    assert not (film & m5_fill).is_empty(), "Metal5 fill left out over the film"
+    ring = film.sized(int(round((tfr_e + 3.0) / dly.dbu))) - film.sized(halo)
+    assert not (ring & m4_fill).is_empty(), "no Metal4 fill near the film at all"
 
 
 def _tech_json_with_mfil_c(base_json: Path, value: float, out: Path) -> Path:

@@ -65,6 +65,9 @@
 	rules = File.exist?(tech_json) ? JSON.parse(File.read(tech_json))["rules"] : nil
 	$stderr.puts("interposer_filler_metal: tech JSON not found (#{tech_json}); using built-in clearance default") unless rules
 	mfil_c = (rules &amp;&amp; rules["MFil_c"]) ? Float(rules["MFil_c"]) : 0.42
+	# TFR.e holds all Metal4, fill included, Tfr_e away from the thin film resistor
+	# film (146/0) and forbids it under the film.
+	tfr_e = (rules &amp;&amp; rules["Tfr_e"]) ? Float(rules["Tfr_e"]) : 0.60
 
 	# --- fill geometry parameters (generator choices, not DRC rules) ---
 	large  = 2.0   # large dummy side; &lt;= MFil.a2 (max filler width 5.0 um), small enough for tight gaps
@@ -116,8 +119,10 @@
 
 	  # keep-out: MFil.c from drawn metal and from vias; mfil_c from pre-existing
 	  # filler so a rerun cannot merge new fill into old; honor designer nofill and
-	  # the global NoMetFiller marker.
+	  # the global NoMetFiller marker. On Metal4, also the thin film resistor film
+	  # grown by TFR.e.
 	  excl = metal.sized(mfil_c) | via4.sized(mfil_c) | filler.sized(mfil_c) | nofill | slit | nomet
+	  excl = excl | source.input("146/0").sized(tfr_e) if ml == 50
 	  region = base - excl
 
 	  patL = fill_pattern("#{nm}_FILL_L").shape(ml, 22, box(0.0, 0.0, large, large))

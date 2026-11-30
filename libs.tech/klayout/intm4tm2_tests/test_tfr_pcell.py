@@ -17,20 +17,21 @@
 ########################################################################
 """Regression for the tfr thin film resistor PCell (intm4tm2_pycell_lib).
 
-Four things are checked:
+Three things are checked:
 
 1. The PCell draws only the layers of the device (ThinFilmRes, Via4, Metal5
-   and TEXT), never Metal4, and draws the film, the cuts and
-   the landings where the rule values put them, for a set of sizes that spans
-   the whole width and length window.
-2. A cell drawn by the PCell is clean under every deck of the default set,
-   at the corners of the window and with the contact row count capped. This
-   is the check that the PCell and the tfr deck agree, and it fails if either
-   one moves.
-3. A width or length outside the window draws nothing and says why.
-4. The values the PCell reads and the values the DRC checks are the same
-   numbers: both files carry them, so they are compared here.
+   and TEXT), never Metal4, and draws the film, the cuts and the landings
+   where the rule file puts them, for sizes that span the whole width and
+   length window, including row counts capped by the Metal5 space and by the
+   wide-metal spaces M5.e and M5.f at exactly their limit.
+2. A cell drawn by the PCell is clean under every deck of the default set.
+   This is the check that the PCell and the decks agree, and it fails if
+   either one moves.
+3. A width or length outside the window, or off the 5 nm grid, draws nothing
+   and says why.
 
+The PCell reads its rule values from the file the DRC reads, so there is one
+copy of them; the expected geometry below is computed from that file too.
 The PCell side runs inside a headless klayout batch process, as for cmim.
 """
 
@@ -38,7 +39,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import textwrap
 from pathlib import Path
 
@@ -46,6 +46,9 @@ import pytest
 
 import klayout.db as kdb
 import klayout.rdb as rdb
+
+# Every case here starts the klayout binary.
+pytestmark = pytest.mark.live_tool
 
 REPO_KLAYOUT = Path(__file__).resolve().parents[1]
 PYTHON_DIR = REPO_KLAYOUT / "python"
@@ -61,21 +64,33 @@ METAL5 = (67, 0)
 TEXT = (63, 0)
 METAL4 = (50, 0)
 
-# (case name, PCell parameters, w_um, l_um, contact rows drawn)
+# (case name, PCell parameters, w_um, l_um, contact rows drawn). The row
+# counts are worked out by hand from the rule values, not by the PCell's code.
 CASES = [
     ("default", {}, 2.5, 3.5, 1),
     ("wide_short", {"w": "20u", "l": "3.5u"}, 20.0, 3.5, 1),
     ("narrow_long", {"w": "2.5u", "l": "100u"}, 2.5, 100.0, 1),
-    # 200 rows asked for on the longest body: capped at what keeps the two
-    # Metal5 landings M5.b apart.
-    ("max_rows", {"w": "20u", "l": "100u", "contactRows": "200"}, 20.0, 100.0, 103),
     ("rows4", {"w": "10u", "l": "20u", "contactRows": "4"}, 10.0, 20.0, 4),
-    ("off_grid", {"w": "3.37u", "l": "7.13u", "contactRows": "2"}, 3.37, 7.13, 2),
+    ("odd_size", {"w": "3.37u", "l": "7.13u", "contactRows": "2"}, 3.37, 7.13, 2),
+    # Four rows would leave the landings 0.21 um apart: M5.b, but below the
+    # wide-metal space M5.e (0.24), which applies here. Three are drawn.
+    ("cap_m5e_below", {"w": "5u", "l": "4.07u", "contactRows": "4"}, 5.0, 4.07, 3),
+    # Four rows leave exactly 0.24 um.
+    ("cap_m5e_at", {"w": "5u", "l": "4.1u", "contactRows": "9"}, 5.0, 4.1, 4),
+    # 21 rows would leave 0.52 um between landings over 10 um tall on a 20 um
+    # film: above M5.e, below M5.f (0.60), which applies. 20 are drawn.
+    ("cap_m5f_below", {"w": "20u", "l": "20.7u", "contactRows": "30"}, 20.0, 20.7, 20),
+    # 21 rows make landings over 10 um tall on a 20 um film, so M5.f (0.60)
+    # applies; at this length they leave exactly 0.60 um.
+    ("cap_m5f_at", {"w": "20u", "l": "20.78u", "contactRows": "30"}, 20.0, 20.78, 21),
+    # 200 asked for on the longest body: capped by M5.f.
+    ("max_rows", {"w": "20u", "l": "100u", "contactRows": "200"}, 20.0, 100.0, 103),
 ]
 
 REJECTED = [
     ("narrow", {"w": "2.4u", "l": "5u"}, "w=2.4 um is outside the 2.5 to 20 um range"),
     ("long", {"w": "5u", "l": "101u"}, "l=101 um is outside the 3.5 to 100 um range"),
+    ("off_grid", {"w": "3.372u", "l": "5u"}, "w=3.372 um is not on the 5 nm grid"),
 ]
 
 BATCH_SCRIPT = textwrap.dedent("""\
@@ -138,8 +153,19 @@ def _generate(out_dir, cases):
     return result.stdout + result.stderr
 
 
-def _tech():
-    return json.loads(PCELL_TECH.read_text())["techParams"]
+def _rules_nm():
+    rules = json.loads(DRC_RULES.read_text())["rules"]
+    return {key: round(value * 1000) for key, value in rules.items()
+            if isinstance(value, (int, float))}
+
+
+def _metal5_space(rules, height, run):
+    """The Metal5 space two facing landings need, by M5.b, M5.e and M5.f."""
+    if height >= rules["Mn_f_w"] and run >= rules["Mn_f_cr"]:
+        return rules["Mn_f"]
+    if height >= rules["Mn_e_w"] and run >= rules["Mn_e_cr"]:
+        return rules["Mn_e"]
+    return rules["Mn_b"]
 
 
 def _boxes(layout, cell, layer):
@@ -171,55 +197,54 @@ def drawn(tmp_path_factory):
     return out_dir, output
 
 
-@pytest.mark.live_tool
 @pytest.mark.parametrize("name, params, w, l, rows", CASES,
                          ids=[case[0] for case in CASES])
 def test_tfr_geometry(drawn, name, params, w, l, rows):
     out_dir, _ = drawn
-    tp = _tech()
+    r = _rules_nm()
+    w_nm, l_nm = _dbu(w), _dbu(l)
     layout = kdb.Layout()
     layout.read(str(out_dir / f"{name}.gds"))
     top = layout.top_cell()
 
-    assert _drawn_layers(layout, top) == {
-        THINFILMRES, VIA4, METAL5, TEXT}, name
-    assert METAL4 not in _drawn_layers(layout, top)
-
-    assert _boxes(layout, top, THINFILMRES) == [(0, 0, _dbu(w), _dbu(l))]
+    assert _drawn_layers(layout, top) == {THINFILMRES, VIA4, METAL5, TEXT}, name
+    assert _boxes(layout, top, THINFILMRES) == [(0, 0, w_nm, l_nm)]
 
     cuts = _boxes(layout, top, VIA4)
-    size = _dbu(tp["Vn_a"])
-    assert all(r - x == size and t - y == size for x, y, r, t in cuts)
-    cols = int((w - 2 * tp["Tfr_d1"] + tp["Vn_b"]) / (tp["Vn_a"] + tp["Vn_b"])
-               + tp["epsilon1"])
+    assert all(rt - x == r["Vn_a"] and t - y == r["Vn_a"] for x, y, rt, t in cuts)
+    cols = (w_nm - 2 * r["Tfr_d1"] + r["Vn_b"]) // (r["Vn_a"] + r["Vn_b"])
     assert len(cuts) == 2 * rows * cols, (name, len(cuts), rows, cols)
 
     # Side enclosure by the film: the cut row is centred, so both sides keep
     # at least TFR.d1. End enclosure: the outer row sits exactly TFR.d2 in.
     left = min(c[0] for c in cuts)
-    right = _dbu(w) - max(c[2] for c in cuts)
-    assert min(left, right) >= _dbu(tp["Tfr_d1"])
-    assert abs(left - right) <= _dbu(tp["grid"])
-    assert min(c[1] for c in cuts) == _dbu(tp["Tfr_d2"])
-    assert _dbu(l) - max(c[3] for c in cuts) == _dbu(tp["Tfr_d2"])
+    right = w_nm - max(c[2] for c in cuts)
+    assert min(left, right) >= r["Tfr_d1"]
+    assert abs(left - right) <= 5
+    assert min(c[1] for c in cuts) == r["Tfr_d2"]
+    assert l_nm - max(c[3] for c in cuts) == r["Tfr_d2"]
 
-    # Two Metal5 landings, M5.b apart, each covering its own cuts and none
-    # of the other terminal's.
+    # Two Metal5 landings, each covering its own cuts with TFR.f2 at the inner
+    # end, and kept apart by the space their size calls for.
     plus, minus = _boxes(layout, top, METAL5)
-    assert minus[1] - plus[3] >= _dbu(tp["Mn_b"])
     for land in (plus, minus):
         inside = [c for c in cuts if c[1] >= land[1] and c[3] <= land[3]]
         assert len(inside) == rows * cols
+    assert plus[3] - max(c[3] for c in cuts if c[3] <= plus[3]) == r["Tfr_f2"]
+    assert min(c[1] for c in cuts if c[1] >= minus[1]) - minus[1] == r["Tfr_f2"]
+    height = plus[3] - plus[1]
+    assert minus[1] - plus[3] >= _metal5_space(r, height, w_nm), (
+        name, minus[1] - plus[3], height)
 
+    tech = json.loads(PCELL_TECH.read_text())["techParams"]
     texts = sorted(t.string for t in kdb.Texts(
         top.begin_shapes_rec(layout.layer(*TEXT))))
-    expected_r = tp["tfr_rspec"] * l / (w + tp["tfr_lwd"])
+    expected_r = tech["tfr_rspec"] * l / (w + tech["tfr_lwd"])
     assert texts[1] == "tfr" and texts[0].startswith("r="), texts
     assert abs(float(texts[0][2:]) - expected_r) <= 0.005 * expected_r, (
         texts[0], expected_r)
 
 
-@pytest.mark.live_tool
 @pytest.mark.parametrize("name, params, message", REJECTED,
                          ids=[case[0] for case in REJECTED])
 def test_tfr_outside_window_draws_nothing(drawn, name, params, message):
@@ -231,7 +256,6 @@ def test_tfr_outside_window_draws_nothing(drawn, name, params, message):
     assert message in output, output
 
 
-@pytest.mark.live_tool
 def test_tfr_cells_are_drc_clean(drawn, tmp_path):
     """Every case, placed apart in one layout, under the default deck set."""
     out_dir, _ = drawn
@@ -266,24 +290,7 @@ def test_tfr_cells_are_drc_clean(drawn, tmp_path):
     found = {cat.name(): cat.num_items() for cat in db.each_category()}
     # The run is only a witness if the rules that bound the device ran.
     for rule in ("TFR.a", "TFR.b1", "TFR.d1", "TFR.d2", "TFR.f1", "TFR.f2",
-                 "TFR.e", "V4.b1", "V4.c1", "M5.b"):
+                 "TFR.e", "V4.b1", "V4.c1", "M5.b", "M5.e", "M5.f"):
         assert rule in found, f"{rule} did not run: {sorted(found)}"
     fired = {rule: count for rule, count in found.items() if count}
     assert not fired, f"PCell cells fire DRC rules: {fired}"
-
-
-def test_pcell_and_drc_read_the_same_values():
-    pcell = _tech()
-    drc = json.loads(DRC_RULES.read_text())["rules"]
-    pairs = {
-        "tfr_minW": "Tfr_a", "tfr_maxW": "Tfr_a1",
-        "tfr_minL": "Tfr_b", "tfr_maxL": "Tfr_b1",
-        "Tfr_d1": "Tfr_d1", "Tfr_d2": "Tfr_d2",
-        "Tfr_f1": "Tfr_f1", "Tfr_f2": "Tfr_f2",
-        "Vn_a": "Vn_a", "Vn_b": "Vn_b", "Vn_b1": "Vn_b1", "Mn_b": "Mn_b",
-    }
-    differ = {key: (pcell[key], drc[rule]) for key, rule in pairs.items()
-              if float(pcell[key]) != float(drc[rule])}
-    assert not differ, (
-        f"intm4tm2_tech.json and interposer_tech_default.json disagree: "
-        f"{differ}")
