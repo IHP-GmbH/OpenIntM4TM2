@@ -88,9 +88,9 @@ CASES = [
 ]
 
 REJECTED = [
-    ("narrow", {"w": "2.4u", "l": "5u"}, "w=2.4 um is outside the 2.5 to 20 um range"),
-    ("long", {"w": "5u", "l": "101u"}, "l=101 um is outside the 3.5 to 100 um range"),
-    ("off_grid", {"w": "3.372u", "l": "5u"}, "w=3.372 um is not on the 5 nm grid"),
+    ("narrow", {"w": "2.4u", "l": "5u"}, "w=2.4 um is outside the allowed range, 2.5 to 20 um. Nothing is drawn."),
+    ("long", {"w": "5u", "l": "101u"}, "l=101 um is outside the allowed range, 3.5 to 100 um. Nothing is drawn."),
+    ("off_grid", {"w": "3.372u", "l": "5u"}, "w=3.372 um is not on the 5 nm grid. Nothing is drawn."),
 ]
 
 BATCH_SCRIPT = textwrap.dedent("""\

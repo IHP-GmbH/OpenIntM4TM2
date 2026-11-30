@@ -79,11 +79,11 @@ def loadTfrRules():
         rules = json.load(rulesFile)['rules']
     missing = [key for key in RULE_KEYS if key not in rules]
     if missing:
-        raise ValueError(f"tfr: {RULES_FILE} lacks {', '.join(missing)}")
+        raise ValueError(f"tfr: the technology file {RULES_FILE} lacks {', '.join(missing)}. Nothing is drawn.")
     values = {key: int(round(rules[key] * 1000)) for key in RULE_KEYS}
     for key, nm in values.items():
         if abs(rules[key] * 1000 - nm) > 1e-6 or nm % GRID_NM or nm <= 0:
-            raise ValueError(f"tfr: {key}={rules[key]} is not a positive multiple of {GRID_NM} nm")
+            raise ValueError(f"tfr: {key}={rules[key]} is not a positive multiple of {GRID_NM} nm. Nothing is drawn.")
     return values
 
 
@@ -97,7 +97,7 @@ def toNm(value, name):
     um = Numeric(value) * 1e6
     nm = int(round(um * 1000))
     if abs(um * 1000 - nm) > 1e-3 or nm % GRID_NM:
-        raise ValueError(f"tfr: {name}={um:g} um is not on the {GRID_NM} nm grid")
+        raise ValueError(f"tfr: {name}={um:g} um is not on the {GRID_NM} nm grid. Nothing is drawn.")
     return nm
 
 
@@ -176,10 +176,10 @@ class tfr(DloGen):
         # the one the rules describe, so this is an error rather than a silent
         # clamp: clamping would label a resistance the layout does not have.
         if not rules['Tfr_a'] <= self.w <= rules['Tfr_a1']:
-            raise ValueError('tfr: w=%g um is outside the %g to %g um range'
+            raise ValueError('tfr: w=%g um is outside the allowed range, %g to %g um. Nothing is drawn.'
                              % (self.w / 1000.0, rules['Tfr_a'] / 1000.0, rules['Tfr_a1'] / 1000.0))
         if not rules['Tfr_b'] <= self.l <= rules['Tfr_b1']:
-            raise ValueError('tfr: l=%g um is outside the %g to %g um range'
+            raise ValueError('tfr: l=%g um is outside the allowed range, %g to %g um. Nothing is drawn.'
                              % (self.l / 1000.0, rules['Tfr_b'] / 1000.0, rules['Tfr_b1'] / 1000.0))
 
         self.R = eng_string(tfrResistance(self.w / 1000.0, self.l / 1000.0, self.tech.getTechParams()))
