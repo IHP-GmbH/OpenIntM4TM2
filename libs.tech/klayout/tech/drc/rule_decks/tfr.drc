@@ -129,7 +129,8 @@ if BEOL
     tfr_e_value = fetch_rule(drc_rules, 'Tfr_e')
     tfr_e_metal4 = metal4_drw.join(metal4_filler)
     tfr_e_l1 = thinfilmres_drw.separation(tfr_e_metal4, tfr_e_value.um, euclidian).polygons
-    tfr_e_l2 = tfr_e_metal4.interacting(thinfilmres_drw)
+    # Only the part of that Metal4 on or at the film is marked, not the whole shape.
+    tfr_e_l2 = tfr_e_metal4.interacting(thinfilmres_drw) & thinfilmres_drw.sized(1.dbu)
     tfr_e_l = tfr_e_l1.join(tfr_e_l2)
     tfr_e_l.output('TFR.e', "TFR.e : Min. ThinFilmRes space to Metal4 is #{tfr_e_value} um, and Metal4 may not touch or underlie the film")
     tfr_e_l1.forget

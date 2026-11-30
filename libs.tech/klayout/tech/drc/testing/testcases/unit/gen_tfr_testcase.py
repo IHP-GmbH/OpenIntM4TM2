@@ -197,9 +197,9 @@ def build():
 
     # Complete device at the exact limits: 5.00 by 10.00 film, one cut per end at
     # 0.07 from the side and 0.10 from the end, Metal5 landings flush with the film
-    # across the width (0.07 side enclosure) and 0.20 past the outer cut edge,
-    # which is more than TFR.f2 asks. The film enclosures are the rule values
-    # themselves, so a deck that asks one dbu more turns this red.
+    # across the width (0.07 side enclosure) and 0.20 past the film end, 0.30
+    # past the outer cut where TFR.f2 asks 0.20. The film enclosures are the
+    # rule values themselves, so a deck that asks one dbu more turns this red.
     fw, fl = 5.0, 10.0
     _box(clean, tf, 0.0, 0.0, fw, fl)
     _via(clean, v4, TFR_D1, TFR_D2)

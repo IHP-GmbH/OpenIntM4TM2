@@ -27,8 +27,9 @@ Three things are checked:
 2. A cell drawn by the PCell is clean under every deck of the default set.
    This is the check that the PCell and the decks agree, and it fails if
    either one moves.
-3. A width or length outside the window, or off the 5 nm grid, draws nothing
-   and says why.
+3. A width or length outside the window, or off the 5 nm grid, or no
+   contact row, draws nothing and says why; so does a rule file that leaves
+   no room for a cut or a row.
 
 The PCell reads its rule values from the file the DRC reads, so there is one
 copy of them; the expected geometry below is computed from that file too.
@@ -62,7 +63,6 @@ THINFILMRES = (146, 0)
 VIA4 = (66, 0)
 METAL5 = (67, 0)
 TEXT = (63, 0)
-METAL4 = (50, 0)
 
 # (case name, PCell parameters, w_um, l_um, contact rows drawn). The row
 # counts are worked out by hand from the rule values, not by the PCell's code.
@@ -91,6 +91,15 @@ REJECTED = [
     ("narrow", {"w": "2.4u", "l": "5u"}, "w=2.4 um is outside the allowed range, 2.5 to 20 um. Nothing is drawn."),
     ("long", {"w": "5u", "l": "101u"}, "l=101 um is outside the allowed range, 3.5 to 100 um. Nothing is drawn."),
     ("off_grid", {"w": "3.372u", "l": "5u"}, "w=3.372 um is not on the 5 nm grid. Nothing is drawn."),
+    ("no_rows", {"w": "5u", "l": "5u", "contactRows": "0"}, "contactRows=0 is below 1. Nothing is drawn."),
+]
+
+# Rule files the shipped values never produce, given to plan() directly: the
+# guards for a film with no room for a cut or for a row at each end.
+PLAN_REFUSALS = [
+    ("no_cut", {"Tfr_d1": 1300}, 2500, 3500, "w=2.5 um leaves no room for a Via4 cut. Nothing is drawn."),
+    ("no_row", {"Tfr_d2": 1600}, 2500, 3500,
+     "l=3.5 um leaves no room for a contact row at each end. Nothing is drawn."),
 ]
 
 BATCH_SCRIPT = textwrap.dedent("""\
@@ -121,6 +130,15 @@ BATCH_SCRIPT = textwrap.dedent("""\
         opts = pya.SaveLayoutOptions()
         opts.write_context_info = False
         layout.write({out_dir!r} + '/' + name + '.gds', opts)
+
+    code = sys.modules['intm4tm2_pycell_lib.ihp.tfr_code']
+    for name, edits, w, l, _ in {refusals!r}:
+        rules = dict(code.loadTfrRules(), **edits)
+        try:
+            code.plan(rules, w, l, 1)
+            print('PLAN', name, 'drew')
+        except ValueError as error:
+            print('PLAN', name, error)
 """)
 
 
@@ -140,6 +158,7 @@ def _generate(out_dir, cases):
         python_dir=str(PYTHON_DIR),
         api_dir=str(PYTHON_DIR / "pycell4klayout-api" / "source" / "python"),
         cases=cases,
+        refusals=PLAN_REFUSALS,
         out_dir=str(out_dir)))
     result = subprocess.run(
         [KLAYOUT_BIN, "-zz", "-rx", "-r", str(script)],
@@ -157,15 +176,6 @@ def _rules_nm():
     rules = json.loads(DRC_RULES.read_text())["rules"]
     return {key: round(value * 1000) for key, value in rules.items()
             if isinstance(value, (int, float))}
-
-
-def _metal5_space(rules, height, run):
-    """The Metal5 space two facing landings need, by M5.b, M5.e and M5.f."""
-    if height >= rules["Mn_f_w"] and run >= rules["Mn_f_cr"]:
-        return rules["Mn_f"]
-    if height >= rules["Mn_e_w"] and run >= rules["Mn_e_cr"]:
-        return rules["Mn_e"]
-    return rules["Mn_b"]
 
 
 def _boxes(layout, cell, layer):
@@ -232,9 +242,6 @@ def test_tfr_geometry(drawn, name, params, w, l, rows):
         assert len(inside) == rows * cols
     assert plus[3] - max(c[3] for c in cuts if c[3] <= plus[3]) == r["Tfr_f2"]
     assert min(c[1] for c in cuts if c[1] >= minus[1]) - minus[1] == r["Tfr_f2"]
-    height = plus[3] - plus[1]
-    assert minus[1] - plus[3] >= _metal5_space(r, height, w_nm), (
-        name, minus[1] - plus[3], height)
 
     tech = json.loads(PCELL_TECH.read_text())["techParams"]
     texts = sorted(t.string for t in kdb.Texts(
@@ -294,3 +301,16 @@ def test_tfr_cells_are_drc_clean(drawn, tmp_path):
         assert rule in found, f"{rule} did not run: {sorted(found)}"
     fired = {rule: count for rule, count in found.items() if count}
     assert not fired, f"PCell cells fire DRC rules: {fired}"
+
+
+@pytest.mark.parametrize("name, edits, w, l, message", PLAN_REFUSALS,
+                         ids=[case[0] for case in PLAN_REFUSALS])
+def test_tfr_plan_refuses_a_rule_file_without_room(drawn, name, edits, w, l, message):
+    _, output = drawn
+    assert f"PLAN {name} tfr: {message}" in output, output
+
+
+def test_tfr_defaults_are_the_smallest_film():
+    """The PCell's literal defaults are the rule file's minimum width and length."""
+    r = _rules_nm()
+    assert (r["Tfr_a"], r["Tfr_b"]) == (2500, 3500)

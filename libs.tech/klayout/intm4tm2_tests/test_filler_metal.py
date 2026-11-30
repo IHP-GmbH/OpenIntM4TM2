@@ -190,6 +190,10 @@ def test_metal_fill_clears_filler_and_density_decks(with_prboundary, tmp_path):
     filler = violated("metalnfiller")
     assert not filler, f"fill tripped filler-geometry DRC (incl. merge with pre-existing fill): {sorted(filler)}"
 
+    # The design carries a thin film resistor film: TFR.e sees fill too.
+    tfr = violated("tfr")
+    assert "TFR.e" not in tfr, f"fill came within TFR.e of the film: {sorted(tfr)}"
+
     for metal_layer, name in ((50, "Metal4"), (67, "Metal5")):
         d = _density(combined, metal_layer)
         assert DENSITY_MIN <= d <= DENSITY_MAX, \
@@ -212,7 +216,7 @@ def test_metal4_fill_keeps_tfr_e_off_the_film(tmp_path):
     ftop = fly.top_cell()
     m4_fill = kdb.Region(ftop.begin_shapes_rec(fly.find_layer(50, 22)))
     m5_fill = kdb.Region(ftop.begin_shapes_rec(fly.find_layer(67, 22)))
-    halo = int(round(tfr_e / dly.dbu)) - 1
+    halo = int(round(tfr_e / dly.dbu))
     assert (film.sized(halo) & m4_fill).is_empty(), "Metal4 fill closer to the film than TFR.e"
     # Only Metal4 is held off: Metal5 still fills over the film, and Metal4
     # still fills just outside the halo, so the check above is not vacuous.
