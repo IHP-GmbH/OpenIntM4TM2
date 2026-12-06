@@ -21,9 +21,9 @@
 A clean DRC run writes no markers, so it says nothing about margins. This tool runs a
 copy of the interposer deck in which each minimum-distance rule of drc_margins.json is
 widened by a window W, and records per rule the thinnest distance the check finds
-inside that window, where it is, and how many edge pairs fall inside it. The distance of
-a pair is the one between its two edges, segment to segment. The margin is
-that distance minus the floor, the threshold the main DRC applies. The list puts the
+inside that window, where it is, and how many edge pairs fall inside it. The margin is
+that distance minus the floor, the threshold the main DRC applies. The distance of a
+pair is the one between its two edges, segment to segment. The list puts the
 flagged rules first (below), then the smallest margin.
 
 The copy holds intm4tm2.drc, intm4tm2_decks.rb and rule_decks/. In it the tool raises
@@ -121,22 +121,30 @@ class DRC::DRCLayer
   end
 
   # The distance between the two edges of a pair, segment to segment: 0 where they
-  # cross, else the least distance from an end of one to the other. Not
-  # EdgePair#distance, which reads 0 when the check clips an edge to a point and
-  # rounds every other distance to a dbu.
+  # cross, else the least distance from an end of one to the other (that also gives
+  # 0 where they touch or overlap, and covers an edge clipped to a point, which
+  # cannot cross). Computed here, in floats, because KLayout's own calls fail on the
+  # pairs this is for: EdgePair#distance and Edge#euclidian_distance both read 0
+  # for an edge clipped to a point, and on integer edges both round to a dbu.
+  # The coordinates are read once per pair.
   def margin_distance(a, b)
     return 0.0 if a.length > 0 && b.length > 0 && a.intersects?(b)
-    [margin_reach(a.p1, b), margin_reach(a.p2, b),
-     margin_reach(b.p1, a), margin_reach(b.p2, a)].min
+    ax1, ay1, ax2, ay2 = a.x1.to_f, a.y1.to_f, a.x2.to_f, a.y2.to_f
+    bx1, by1, bx2, by2 = b.x1.to_f, b.y1.to_f, b.x2.to_f, b.y2.to_f
+    [margin_point_to_edge(ax1, ay1, bx1, by1, bx2, by2),
+     margin_point_to_edge(ax2, ay2, bx1, by1, bx2, by2),
+     margin_point_to_edge(bx1, by1, ax1, ay1, ax2, ay2),
+     margin_point_to_edge(bx2, by2, ax1, ay1, ax2, ay2)].min
   end
 
-  # The distance from point p to the nearest point of edge e.
-  def margin_reach(p, e)
-    dx = (e.p2.x - e.p1.x).to_f
-    dy = (e.p2.y - e.p1.y).to_f
+  # The distance from the point (px, py) to the nearest point of the edge from
+  # (x1, y1) to (x2, y2), a point when the two ends are one.
+  def margin_point_to_edge(px, py, x1, y1, x2, y2)
+    dx = x2 - x1
+    dy = y2 - y1
     span = dx * dx + dy * dy
-    t = span == 0 ? 0.0 : (((p.x - e.p1.x) * dx + (p.y - e.p1.y) * dy) / span).clamp(0.0, 1.0)
-    Math.hypot(e.p1.x + t * dx - p.x, e.p1.y + t * dy - p.y)
+    t = span == 0 ? 0.0 : (((px - x1) * dx + (py - y1) * dy) / span).clamp(0.0, 1.0)
+    Math.hypot(x1 + t * dx - px, y1 + t * dy - py)
   end
 
   # On the tapped lines of the copy: the check records its pairs (its output then
@@ -178,6 +186,12 @@ def window_nm(value_nm, window):
 
 def _nm(value_um):
     return round(value_um * 1000)
+
+
+def _margin_text(value_nm):
+    """A margin in nm as the table prints it: to the thousandth of a nm the record keeps,
+    without trailing zeros, so that no margin is cut to six digits."""
+    return f"{value_nm + 0.0:.3f}".rstrip("0").rstrip(".")  # + 0.0: never "-0"
 
 
 def _tap(text, name, deck):
@@ -331,7 +345,7 @@ def format_table(record):
     for row in record["rules"]:
         measured = row["margin_nm"] is not None
         status = ("flagged" if row["flagged_shapes"] else row["unmeasured"] or
-                  (f"{row['margin_nm']:g}" if measured
+                  (_margin_text(row["margin_nm"]) if measured
                    else f">= {round(row['window_um'] * 1000)}"))
         plain = measured and not row["flagged_shapes"] and not row["unmeasured"]
         body.append((row["rule"], f"{row['floor_um']:.3f}",
