@@ -46,7 +46,7 @@ WITHOUT_GIT = "INTM4TM2_TREE_WITHOUT_GIT"
 CONTENT = [
     ("0.8.0", "3f56cb59e2babff92d814cd7c09c66c3e73d94696fab6e1318b8fed856d0c8dd"),
     ("0.9.0", "cf35d20f03e37f4c4645560d7e5567f826f77005544dfa943a4c9bed11a2bb17"),
-    ("0.9.1", "1c0e6067cef4fa5e88e85367c025ad9332a3c39bab11eb063f7d1d12f73746ef"),
+    ("0.9.1", "a6b2d9c3c8148b67cdd9d5a2842f5f56ef40b2569608aace94f4fde22f0eaa99"),
 ]
 
 DOCUMENTS = ("*.md", "*.rst", "*.pdf")

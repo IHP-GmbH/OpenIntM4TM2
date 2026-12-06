@@ -429,20 +429,27 @@ def test_a_pair_the_check_clips_to_a_point_reads_the_distance_of_its_edges(tmp_p
     """Two TopMetal2 boxes corner to corner, 2.48 um apart in x and 0.315 um in y:
     2499.925 nm, off the dbu grid, over TM2.b's floor and just inside its window. The
     check clips each edge to the part that comes within the window of the other box,
-    and here that part is a point or a single dbu, so KLayout's EdgePair#distance
-    reads such a pair as 0, and any other pair rounded to a dbu. The list measures
-    the edges of each pair, segment to segment, so it reads 2499.925 nm."""
+    here a point for some pairs, and KLayout's EdgePair#distance reads such a pair as
+    0 and rounds the others to a dbu. The list measures the edges of each pair,
+    segment to segment, so it reads 2499.925 nm."""
     layout, box = _top()
     box(TM2, 290, 290, 300, 300)
     box(TM2, 302.48, 300.315, 312.48, 310.315)
     gds = tmp_path / "corner.gds"
     layout.write(str(gds))
     record = dm.measure(gds, tmp_path / "out", env=clean_env)
-    row = {row["rule"]: row for row in record["rules"]}["TM2.b"]
+    row = {each["rule"]: each for each in record["rules"]}["TM2.b"]
     assert _floor("TM2.b") < 2.499925 < row["floor_um"] + row["window_um"], row
     assert row["pairs"] > 0, row
     assert row["thinnest_um"] == 2.499925, row
     assert row["margin_nm"] == round(2499.925 - 1000 * _floor("TM2.b"), 3), row
+
+
+@pytest.mark.parametrize("value_nm, text", [(0.0, "0"), (-0.0, "0"), (499.925, "499.925"),
+                                            (-0.001, "-0.001"), (1234567.891, "1234567.891"),
+                                            (1e6, "1000000"), (5.5, "5.5")])
+def test_the_table_prints_a_margin_to_the_thousandth_kept(value_nm, text):
+    assert dm._margin_text(value_nm) == text
 
 
 @pytest.mark.live_tool

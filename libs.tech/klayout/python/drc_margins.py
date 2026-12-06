@@ -120,15 +120,14 @@ class DRC::DRCLayer
     self
   end
 
-  # The distance between the two edges of a pair, segment to segment: 0 where they
-  # cross, else the least distance from an end of one to the other (that also gives
-  # 0 where they touch or overlap, and covers an edge clipped to a point, which
-  # cannot cross). Computed here, in floats, because KLayout's own calls fail on the
-  # pairs this is for: EdgePair#distance and Edge#euclidian_distance both read 0
-  # for an edge clipped to a point, and on integer edges both round to a dbu.
-  # The coordinates are read once per pair.
+  # The distance between the two edges of a pair, segment to segment: the least
+  # distance from an end of one edge to the other. A check pairs edges that face each
+  # other and do not cross, so that is the whole distance, 0 where they touch or
+  # overlap; an edge the check clips to a point counts as its one end.
+  # Computed here, in floats: EdgePair#distance reads 0 when an edge is a point, and
+  # Edge#euclidian_distance, which measures to a point, reads 0 from an edge that is
+  # a point; on integer edges both round to a dbu.
   def margin_distance(a, b)
-    return 0.0 if a.length > 0 && b.length > 0 && a.intersects?(b)
     ax1, ay1, ax2, ay2 = a.x1.to_f, a.y1.to_f, a.x2.to_f, a.y2.to_f
     bx1, by1, bx2, by2 = b.x1.to_f, b.y1.to_f, b.x2.to_f, b.y2.to_f
     [margin_point_to_edge(ax1, ay1, bx1, by1, bx2, by2),
