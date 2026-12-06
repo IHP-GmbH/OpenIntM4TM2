@@ -422,6 +422,27 @@ def test_the_list_reads_each_known_distance_and_nothing_else(tmp_path, clean_env
 
 
 @pytest.mark.live_tool
+def test_a_pair_the_check_clips_to_a_point_reads_the_distance_of_its_edges(tmp_path,
+                                                                          clean_env):
+    """Two TopMetal2 boxes corner to corner, 2.48 um apart in x and 0.315 um in y:
+    2.499925 um, over TM2.b's floor (2.0 um) and just inside its window (2.5 um). The
+    check clips each edge to the part that comes within the window of the other box,
+    and here that part is a point or a single dbu, so KLayout's EdgePair#distance
+    reads 0 for some of the pairs. The list measures the edges of each pair, segment
+    to segment, so it reads 2.499925 um."""
+    layout, box = _top()
+    box(TM2, 290, 290, 300, 300)
+    box(TM2, 302.48, 300.315, 312.48, 310.315)
+    gds = tmp_path / "corner.gds"
+    layout.write(str(gds))
+    record = dm.measure(gds, tmp_path / "out", env=clean_env)
+    row = {row["rule"]: row for row in record["rules"]}["TM2.b"]
+    assert row["pairs"] > 0, row
+    assert row["thinnest_um"] == 2.499925, row
+    assert row["margin_nm"] == 499.925, row
+
+
+@pytest.mark.live_tool
 @pytest.mark.parametrize("delta, flagged", [(0.0, set()), (-0.001, set(AT_FLOOR))])
 def test_the_deck_applies_the_floor_the_table_names(tmp_path, clean_env, delta, flagged):
     from run_drc import get_rules_with_violations
