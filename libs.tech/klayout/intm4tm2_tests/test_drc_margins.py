@@ -34,6 +34,8 @@ the deck applies. A run that sees every rule name also proves the table names ev
 the decks emit, and a rule whose deck output is polygons but is not tapped stops it. The
 same layout without its seal ring lists the seal rules as unmeasured, and a layout with
 openings and MIMs off their metal and slits over MIMs lists every tapped rule as flagged.
+Two corners just inside a window, which the check clips to a point, read the distance
+between them, off the dbu grid.
 """
 
 import ast
@@ -419,6 +421,35 @@ def test_the_list_reads_each_known_distance_and_nothing_else(tmp_path, clean_env
     assert [row["rule"] for row in record["rules"][:len(AT_FLOOR)]] == sorted(AT_FLOOR)
     text = (tmp_path / "out" / "margins.txt").read_text()
     assert re.search(r"^M4\.b +0\.210 +- +>= 52 ", text, re.M), text
+
+
+@pytest.mark.live_tool
+def test_a_pair_the_check_clips_to_a_point_reads_the_distance_of_its_edges(tmp_path,
+                                                                          clean_env):
+    """Two TopMetal2 boxes corner to corner, 2.48 um apart in x and 0.315 um in y:
+    2499.925 nm, off the dbu grid, over TM2.b's floor and just inside its window. The
+    check clips each edge to the part that comes within the window of the other box,
+    here a point for some pairs, and KLayout's EdgePair#distance reads such a pair as
+    0 and rounds the others to a dbu. The list measures the edges of each pair,
+    segment to segment, so it reads 2499.925 nm."""
+    layout, box = _top()
+    box(TM2, 290, 290, 300, 300)
+    box(TM2, 302.48, 300.315, 312.48, 310.315)
+    gds = tmp_path / "corner.gds"
+    layout.write(str(gds))
+    record = dm.measure(gds, tmp_path / "out", env=clean_env)
+    row = {each["rule"]: each for each in record["rules"]}["TM2.b"]
+    assert _floor("TM2.b") < 2.499925 < row["floor_um"] + row["window_um"], row
+    assert row["pairs"] > 0, row
+    assert row["thinnest_um"] == 2.499925, row
+    assert row["margin_nm"] == round(2499.925 - 1000 * _floor("TM2.b"), 3), row
+
+
+@pytest.mark.parametrize("value_nm, text", [(0.0, "0"), (-0.0, "0"), (499.925, "499.925"),
+                                            (-0.001, "-0.001"), (1234567.891, "1234567.891"),
+                                            (1e6, "1000000"), (5.5, "5.5")])
+def test_the_table_prints_a_margin_to_the_thousandth_kept(value_nm, text):
+    assert dm._margin_text(value_nm) == text
 
 
 @pytest.mark.live_tool
