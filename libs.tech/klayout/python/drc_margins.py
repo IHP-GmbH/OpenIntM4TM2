@@ -21,7 +21,8 @@
 A clean DRC run writes no markers, so it says nothing about margins. This tool runs a
 copy of the interposer deck in which each minimum-distance rule of drc_margins.json is
 widened by a window W, and records per rule the thinnest distance the check finds
-inside that window, where it is, and how many edge pairs fall inside it. The margin is
+inside that window, where it is, and how many edge pairs fall inside it. The distance of
+a pair is the one between its two edges, segment to segment. The margin is
 that distance minus the floor, the threshold the main DRC applies. The list puts the
 flagged rules first (below), then the smallest margin.
 
@@ -109,7 +110,7 @@ class DRC::DRCLayer
     end
     entry = ($margin_found[name] ||= { 'pairs' => 0, 'min_dbu' => nil, 'at_dbu' => nil })
     data.each do |pair|
-      distance = pair.distance
+      distance = margin_distance(pair.first, pair.second)
       entry['pairs'] += 1
       next unless entry['min_dbu'].nil? || distance < entry['min_dbu']
       entry['min_dbu'] = distance
@@ -117,6 +118,25 @@ class DRC::DRCLayer
       entry['at_dbu'] = [center.x, center.y]
     end
     self
+  end
+
+  # The distance between the two edges of a pair, segment to segment: 0 where they
+  # cross, else the least distance from an end of one to the other. Not
+  # EdgePair#distance, which reads 0 when the check clips an edge to a point and
+  # rounds every other distance to a dbu.
+  def margin_distance(a, b)
+    return 0.0 if a.length > 0 && b.length > 0 && a.intersects?(b)
+    [margin_reach(a.p1, b), margin_reach(a.p2, b),
+     margin_reach(b.p1, a), margin_reach(b.p2, a)].min
+  end
+
+  # The distance from point p to the nearest point of edge e.
+  def margin_reach(p, e)
+    dx = (e.p2.x - e.p1.x).to_f
+    dy = (e.p2.y - e.p1.y).to_f
+    span = dx * dx + dy * dy
+    t = span == 0 ? 0.0 : (((p.x - e.p1.x) * dx + (p.y - e.p1.y) * dy) / span).clamp(0.0, 1.0)
+    Math.hypot(e.p1.x + t * dx - p.x, e.p1.y + t * dy - p.y)
   end
 
   # On the tapped lines of the copy: the check records its pairs (its output then
