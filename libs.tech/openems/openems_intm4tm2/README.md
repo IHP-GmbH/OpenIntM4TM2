@@ -53,16 +53,13 @@ reproduce the module spec exactly: Metal4->Metal5 = 0.54, Metal5->TopMetal1 =
 - **`INTM4TM2.xml`** - bulk Si carrier, as thick as the PDK's declared
   substrate (`substrate.thickness_um` in `libs.tech/intm4tm2_stack.json`, with
   its source). `Substrate`, its `Offset` and the Palace `BACKSIDEGND` follow
-  the key, and `test_body_thickness.py` fails if they do not.
+  the key, and `test_body_thickness.py` fails if they do not. The carrier is
+  high-resistivity Si, 4 kOhm.cm (0.025 S/m).
 - **`INTM4TM2_nosub.xml`** - no substrate; the carrier is replaced by a 2 um
   SiO2 spacer. Use when a ground plane shields the substrate, for a smaller,
   faster mesh. openEMS models the carrier as an open/floating lossy dielectric;
   the Palace substrate variant terminates the carrier backside with a ground sheet,
   following each solver's convention.
-
-Substrate resistivity uses the public SG13G2 value (11.9 relative permittivity,
-2.0 S/m); the module spec lists the interposer carrier resistivity as *tbd*, so
-adjust `Substrate` conductivity if a high-resistivity carrier is used.
 
 ## Running
 
@@ -73,7 +70,7 @@ layer numbers in the `Layer="..."` attributes match the IntM4TM2 layer map.
 
 ## Provenance
 
-All values are public. Ported from the Apache-2.0 IHP-Open-PDK:
+The BEOL values are ported from the Apache-2.0 IHP-Open-PDK:
 - openEMS: `ihp-sg13g2/libs.tech/openems/openems_ihp_sg13g2/workflow/SG13G2*.xml`
 - Palace:  `ihp-sg13g2/libs.tech/palace/workflow/SG13G2*.xml`
 - ITF:     `ihp-sg13g2/libs.tech/parasitics/itf/sg13g2_typ.itf`
