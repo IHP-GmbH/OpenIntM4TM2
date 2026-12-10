@@ -20,6 +20,7 @@ __version__ = '$Revision: #3 $'
 from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
+from .cmim_limits import cmim_refusal
 
 class cmim(DloGen):
 
@@ -59,6 +60,11 @@ class cmim(DloGen):
         # process parameter values entered by user
         self.w = Numeric(params['w']) * 1e6
         self.l = Numeric(params['l']) * 1e6
+        # A plate the DRC would reject is not drawn, and not clamped either:
+        # a clamped plate would carry a capacitance nobody asked for.
+        refusal = cmim_refusal(self.w, self.l)
+        if refusal is not None:
+            raise ValueError(refusal)
         self.C = eng_string(CbCapCalc('C', 0, params['l'], params['w'], 'cmim'))
 
     def genLayout(self):
@@ -78,7 +84,7 @@ class cmim(DloGen):
         y2 = self.ycont_cnt
 
         # The via-array extent alone can leave TopMetal1 narrower than the
-        # TM1.a minimum width: at w = l = 1.14 um it lands on 1.26 um, which
+        # TM1.a minimum width: on an axis at 1.14 um it lands on 1.26 um, which
         # our own DRC deck (5_22_topmetal1.drc, TM1_a = 1.64) rejects. Grow
         # the box symmetrically to TM1_a in each direction independently, so
         # a rectangular cmim only widens on the axis that is short.
