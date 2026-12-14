@@ -18,7 +18,7 @@
 """Parametric KiCad footprint generator for the cmim MIM capacitor.
 
 The device is the MIM capacitor of the IHP SG13G2 open PDK, IHP IntM4TM2
-module (model ``cap_cmim``). This standalone, stdlib-only script mirrors
+module (model ``cap_cmim``). This stdlib-only script mirrors
 the plate geometry produced by the KLayout PCell
 (``libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/cmim_code.py``) into a
 KiCad v9 footprint (``.kicad_mod``).
@@ -28,6 +28,8 @@ area/perimeter capacitance specs) are read from the same
 ``intm4tm2_tech.json`` the PCell uses, so there is no value drift; the
 geometry model is deliberately re-implemented here (the PCell itself is
 never imported, to keep this script free of KLayout/CNI dependencies).
+For --w/--l and --cap it loads the PCell's size checks, cmim_limits.py,
+from this tree by path; those need no KLayout either.
 
 Plate geometry reproduced from the PCell (all micrometres, plate w x l):
 
@@ -51,6 +53,7 @@ CMIM_5pF); the anchor member (CMIM_100fF) matches the cap_cmim symbol.
 """
 
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -68,6 +71,19 @@ DEFAULT_TECH = os.path.join(
     "intm4tm2_pycell_lib", "intm4tm2_tech.json")
 DEFAULT_OUTDIR = os.path.join(
     _REPO_ROOT, "libs.tech", "kicad", "footprints", "intm4tm2.pretty")
+# The PCell's size checks. They need no KLayout, and are loaded by path, and
+# only when a size is checked, so --help and --family run from a copy too.
+CMIM_LIMITS = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), os.pardir, os.pardir,
+    "klayout", "python", "intm4tm2_pycell_lib", "ihp", "cmim_limits.py")
+
+
+def cmim_refusal(w_um, l_um, tech_path):
+    """The cmim cell's message for a w_um x l_um plate it refuses, or None."""
+    spec = importlib.util.spec_from_file_location("cmim_limits", CMIM_LIMITS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.cmim_refusal(w_um, l_um, tech_path=tech_path)
 
 # KiCad file format tags, mirrored from the template board.
 KICAD_VERSION = "20251027"
@@ -258,7 +274,10 @@ def cap_bounds_fF(tech):
 
     Cmin is the capacitance of a square plate at the device minimum width
     (cmim_minLW ~ 1.14 um -> ~2.13 fF); Cmax is the tech cmim_maxC (8 pF).
-    Both are derived from tech, never hard-coded."""
+    Both are derived from tech, never hard-coded. A target inside the band
+    can still solve to a plate the cell refuses (below ~2.14 fF the plate
+    is under the MIM.f area); main() refuses that plate with the cell's
+    message."""
     cmin = cmim_capacitance_fF(tech["minLW_um"], tech["minLW_um"], tech, 1)
     cmax = tech["cmax_F"] * 1e15
     return cmin, cmax
@@ -626,6 +645,11 @@ def main(argv=None):
             parser.error("--cap needs --out")
         w = cap_to_width(cap_fF, tech)
         l = w
+        refusal = cmim_refusal(w, l, args.tech)
+        if refusal is not None:
+            print("--cap {} solves to w=l={}um, which the cmim cell does not draw:\n{}".format(
+                args.cap, _fmt_um(w), refusal), file=sys.stderr)
+            return 2
         name = _cap_name(cap_fF)
         nominal = _cap_nominal_label(cap_fF)
         write_footprint(w, l, tech, args.out, args.m, name=name, nominal=nominal)
@@ -641,6 +665,12 @@ def main(argv=None):
         parser.error("single-footprint mode needs --w, --l and --out "
                      "(or use --cap / --family)")
 
+    # The cell checks the size as given and draws nothing for one it
+    # refuses, so this script does the same, with the cell's message.
+    refusal = cmim_refusal(parse_size_um(args.w), parse_size_um(args.l), args.tech)
+    if refusal is not None:
+        print(refusal, file=sys.stderr)
+        return 2
     w = _snapped(parse_size_um(args.w), tech)
     l = _snapped(parse_size_um(args.l), tech)
     write_footprint(w, l, tech, args.out, args.m)

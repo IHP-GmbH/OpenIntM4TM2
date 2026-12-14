@@ -34,6 +34,8 @@ things are checked here:
    verified against, and a failure prints the command that shows what
    moved.
 3. DRC: the smallest cmim passes TM1.a in the deck this PDK ships.
+4. Refusal: a size the DRC would reject draws an empty cell and prints
+   the message cmim_limits returns for it.
 
 The PCell side runs inside a headless klayout batch process because the
 PCell library registers through pya. Note that the default 'Calculate'
@@ -43,6 +45,7 @@ pass Calculate='C' -- same behavior as upstream. Without tkinter the
 callback does not run and w and l are drawn as passed.
 """
 
+import importlib.util
 import math
 import os
 import shutil
@@ -71,9 +74,29 @@ pytestmark = pytest.mark.live_tool
 CASES = [
     ("default", {}, 6.99, 6.99),
     ("rect", {"Calculate": "C", "w": "10u", "l": "5u"}, 10.0, 5.0),
-    ("nearmin", {"Calculate": "C", "w": "1.14u", "l": "1.14u"}, 1.14, 1.14),
+    # 1.14 x 1.14 is below the MIM.f area, so the cell refuses it.
+    ("nearmin", {"Calculate": "C", "w": "1.14u", "l": "1.145u"}, 1.14, 1.145),
     ("narrow", {"Calculate": "C", "w": "2.0u", "l": "4.0u"}, 2.0, 4.0),
 ]
+
+# (case name, w, l in um): one size for each check the cell makes. The lines
+# it must print are what cmim_limits returns for the size; the texts
+# themselves are pinned in test_cmim_limits.py.
+REJECTED = [
+    ("rejected_off_grid", 1.003, 2.0),
+    ("rejected_narrow", 1.0, 1.1),
+    ("rejected_small", 1.14, 1.14),
+    ("rejected_large", 80.0, 80.0),
+]
+
+
+def _cmim_limits():
+    spec = importlib.util.spec_from_file_location(
+        "cmim_limits_by_path", PYTHON_DIR / "intm4tm2_pycell_lib" / "ihp" / "cmim_limits.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 FAB_LAYERS = [(36, 0), (67, 0), (126, 0), (129, 0)]
 TEXT_LAYER = (63, 0)
@@ -238,10 +261,11 @@ def _run_batch(out_dir, script_name, script_text):
         capture_output=True, text=True, env=_batch_env(out_dir), timeout=600)
     assert result.returncode == 0, (
         f"klayout batch failed:\n{result.stdout}\n{result.stderr}")
+    return result.stdout + result.stderr
 
 
 def _generate_ours(out_dir, cases):
-    _run_batch(out_dir, "gen_ours.py", BATCH_SCRIPT.format(
+    return _run_batch(out_dir, "gen_ours.py", BATCH_SCRIPT.format(
         tech_name="intm4tm2",
         lyt_path=str(REPO_KLAYOUT / "tech" / "intm4tm2.lyt"),
         python_dir=str(PYTHON_DIR),
@@ -354,7 +378,7 @@ def test_cmim_upstream_parity():
 
 @pytest.mark.skipif(KLAYOUT_BIN is None, reason="klayout binary not on PATH")
 def test_nearmin_cmim_passes_tm1a():
-    """At w = l = 1.14 um the via array alone gives a 1.26 um TopMetal1 plate;
+    """At w = 1.14 um the via array alone gives a 1.26 um TopMetal1 plate;
     the PCell grows it to TM1.a, and the shipped deck must agree."""
     with tempfile.TemporaryDirectory() as tmp:
         out_dir = Path(tmp)
@@ -377,3 +401,21 @@ def test_nearmin_cmim_passes_tm1a():
         found = {cat.name(): cat.num_items() for cat in db.each_category()}
         assert "TM1.a" in found, f"TM1.a did not run: {sorted(found)}"
         assert found["TM1.a"] == 0, f"TM1.a fired {found['TM1.a']} time(s)"
+
+
+@pytest.mark.skipif(KLAYOUT_BIN is None, reason="klayout binary not on PATH")
+def test_cmim_outside_the_rules_draws_nothing():
+    # One klayout batch draws every case; a failure names its case.
+    limits = _cmim_limits()
+    cases = [(name, {"Calculate": "C", "w": f"{w}u", "l": f"{l}u"}) for name, w, l in REJECTED]
+    with tempfile.TemporaryDirectory() as tmp:
+        out_dir = Path(tmp)
+        output = _generate_ours(out_dir, cases)
+        for name, w, l in REJECTED:
+            layout = kdb.Layout()
+            layout.read(str(out_dir / f"ours_{name}.gds"))
+            assert not _drawn_layers(layout, layout.top_cell()), name
+            message = limits.cmim_refusal(w, l)
+            assert message is not None, name
+            for line in message.splitlines():
+                assert line in output, (name, output)
