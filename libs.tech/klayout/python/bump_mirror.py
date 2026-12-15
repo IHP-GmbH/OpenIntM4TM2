@@ -1183,7 +1183,7 @@ def auto_resolve_collisions(
     params: 'DrcParams',
     diameter_um: float,
     max_displacement_um: float = 10.0,
-    max_iters: int = 20,
+    max_iters: Optional[int] = None,
 ) -> Tuple[List[BumpLocation], dict]:
     """Conservatively shift bump positions to resolve DRC violations.
 
@@ -1191,8 +1191,9 @@ def auto_resolve_collisions(
     center-to-center gap below required) and push the two bumps apart along
     their connecting line, splitting the deficit symmetrically. Each bump has a
     per-pillar displacement budget (max_displacement_um from origin); when the
-    budget is exhausted the bump stops contributing. Iterates until convergence
-    or max_iters.
+    budget is exhausted the bump stops contributing, and a pair neither of whose
+    bumps can move is left as a violation and not tried again. Iterates until
+    convergence or max_iters.
 
     Required separation = max(e min pitch, a diameter + b min
     spacing). Coincident points (overlapping pads) cannot be split and produce
@@ -1203,7 +1204,11 @@ def auto_resolve_collisions(
         params: DRC parameters (uses min_spacing_um, min_pitch_um).
         diameter_um: passiv opening diameter (a of the rule set).
         max_displacement_um: per-bump displacement cap from origin.
-        max_iters: iteration cap.
+        max_iters: iteration cap. The default grows with the bump count: one
+            pair moves per iteration, so a die with several sub-pitch chains
+            needs more iterations than one with a single chain (two chains of
+            three pads take 23). The cap only guards against a loop that
+            never settles; a pass that converges stops before it.
 
     Returns:
         (resolved_bumps, report) -- report has 'converged', 'moved_count',
@@ -1218,8 +1223,12 @@ def auto_resolve_collisions(
     required = max(params.min_pitch_um,
                    diameter_um + params.min_spacing_um)
 
+    if max_iters is None:
+        max_iters = max(200, 40 * n)
+
     converged = False
     coincident_skipped = False
+    stuck = set()
     iters_used = 0
     for it in range(max_iters):
         iters_used = it + 1
@@ -1236,17 +1245,20 @@ def auto_resolve_collisions(
                 # set): every other violation is still resolved, and if a later
                 # move separates the pair it becomes movable and is resolved in a
                 # subsequent iteration.
-                if gap > 0.01 and d >= 1e-6 and gap > worst_gap:
+                if (gap > 0.01 and d >= 1e-6 and gap > worst_gap
+                        and (i, j) not in stuck):
                     worst_gap = gap
                     worst = (i, j, d, dx, dy)
         if worst is None:
-            converged = True
+            # Settled, but a pair left at both bumps' budget still violates.
+            converged = not stuck
             break
 
         i, j, d, dx, dy = worst
         ux, uy = dx / d, dy / d
         push_each = worst_gap / 2.0
 
+        moved = False
         for idx, sign in ((i, -1), (j, +1)):
             ox, oy = origins[idx]
             cur_disp = math.hypot(work[idx].global_x_um - ox,
@@ -1257,6 +1269,11 @@ def auto_resolve_collisions(
             actual = min(push_each, budget)
             work[idx].global_x_um += sign * ux * actual
             work[idx].global_y_um += sign * uy * actual
+            moved = True
+        if not moved:
+            # Both bumps are at their displacement budget: this pair cannot be
+            # resolved here, so the search goes on to the next worst one.
+            stuck.add((i, j))
 
     # Report pairs STILL coincident after resolution (overlapping source pads
     # that no move separated); these block convergence and need a footprint fix.

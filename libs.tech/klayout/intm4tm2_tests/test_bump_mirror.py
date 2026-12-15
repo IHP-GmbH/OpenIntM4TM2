@@ -1555,6 +1555,45 @@ class TestRobustness:
         assert d01 > 1e-6                            # no longer stuck-coincident
         assert report["coincident_skipped"] is False
 
+    def test_auto_resolve_settles_two_sub_pitch_chains_on_one_die(self):
+        """Two chains of three pads at 69 and 70 um pitch on one die need more
+        than 20 iterations (one pair moves per iteration); the default cap
+        grows with the bump count, so both chains reach the 75 um pitch."""
+        from bump_mirror import auto_resolve_collisions
+
+        params = DrcParams(min_spacing_um=19.2, min_pitch_um=75.0)
+        bumps = [BumpLocation("U2", f"{side}{k}", x, y)
+                 for side, x in (("L", -170.0), ("R", 170.0))
+                 for k, y in enumerate((0.0, 69.0, 139.0))]
+        resolved, report = auto_resolve_collisions(bumps, params, 55.8)
+        assert report["converged"] is True
+        assert report["remaining_violations"] == 0
+        assert report["iterations_used"] > 20
+        for side in "LR":
+            ys = sorted(b.global_y_um for b in resolved
+                        if b.pin_name.startswith(side))
+            assert min(b - a for a, b in zip(ys, ys[1:])) >= 75.0 - 0.01
+
+    def test_auto_resolve_leaves_a_pair_at_its_budget_and_goes_on(self):
+        """A pair whose two bumps have used their displacement budget is left
+        as a violation (not converged) while the other pairs still resolve,
+        instead of spending every iteration on it."""
+        from bump_mirror import auto_resolve_collisions
+
+        params = DrcParams()  # min_pitch 80 um
+        bumps = [
+            BumpLocation("U1", "P0", 0.0, 0.0),
+            BumpLocation("U1", "P1", 40.0, 0.0),    # 40 um short, budget 5 each
+            BumpLocation("U1", "P2", 500.0, 0.0),
+            BumpLocation("U1", "P3", 576.0, 0.0),   # 4 um short, resolvable
+        ]
+        resolved, report = auto_resolve_collisions(
+            bumps, params, 40.0, max_displacement_um=5.0)
+        assert report["converged"] is False
+        assert report["remaining_violations"] == 1
+        assert report["iterations_used"] < 200
+        assert resolved[3].global_x_um - resolved[2].global_x_um >= 80.0 - 0.01
+
     @needs_interconnect
     def test_bump3d_signature_contract(self):
         """The interposer calls bump3d_generator.add_3d_bodies(layout, cell,
