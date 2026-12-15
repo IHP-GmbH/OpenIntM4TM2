@@ -1178,6 +1178,10 @@ def compute_bump_locations(
 # Auto-resolver -- conservative DRC-aware bump shifting
 # ---------------------------------------------------------------------------
 
+#: Pair checks the resolver may spend by default (see auto_resolve_collisions).
+_RESOLVE_PAIR_CHECKS = 2_000_000
+
+
 def auto_resolve_collisions(
     bumps: List[BumpLocation],
     params: 'DrcParams',
@@ -1204,11 +1208,11 @@ def auto_resolve_collisions(
         params: DRC parameters (uses min_spacing_um, min_pitch_um).
         diameter_um: passiv opening diameter (a of the rule set).
         max_displacement_um: per-bump displacement cap from origin.
-        max_iters: iteration cap. The default grows with the bump count: one
-            pair moves per iteration, so a die with several sub-pitch chains
-            needs more iterations than one with a single chain (two chains of
-            three pads take 23). The cap only guards against a loop that
-            never settles; a pass that converges stops before it.
+        max_iters: iteration cap. By default it is a budget of
+            ``_RESOLVE_PAIR_CHECKS`` pair checks spread over the pairs that can
+            ever violate: one pair moves per iteration, and the iterations a
+            chain of sub-pitch pads needs grow much faster than its length,
+            so a fixed count stops long chains short of the pitch.
 
     Returns:
         (resolved_bumps, report) -- report has 'converged', 'moved_count',
@@ -1223,8 +1227,18 @@ def auto_resolve_collisions(
     required = max(params.min_pitch_um,
                    diameter_um + params.min_spacing_um)
 
+    # A bump moves at most max_displacement_um from its origin, so a pair can
+    # only come closer than ``required`` if it starts within required plus
+    # twice that. Every other pair is never checked again.
+    reach = required + 2.0 * max(max_displacement_um, 0.0)
+    pairs = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            if math.hypot(work[j].global_x_um - work[i].global_x_um,
+                          work[j].global_y_um - work[i].global_y_um) < reach:
+                pairs.append((i, j))
     if max_iters is None:
-        max_iters = max(200, 40 * n)
+        max_iters = max(200, _RESOLVE_PAIR_CHECKS // max(len(pairs), 1))
 
     converged = False
     coincident_skipped = False
@@ -1234,21 +1248,20 @@ def auto_resolve_collisions(
         iters_used = it + 1
         worst = None
         worst_gap = 0.0
-        for i in range(n):
-            for j in range(i + 1, n):
-                dx = work[j].global_x_um - work[i].global_x_um
-                dy = work[j].global_y_um - work[i].global_y_um
-                d = math.sqrt(dx * dx + dy * dy)
-                gap = required - d
-                # A coincident pair (d ~ 0) cannot be split, so it is excluded
-                # from the worst-pair search by DISTANCE (not a permanent index
-                # set): every other violation is still resolved, and if a later
-                # move separates the pair it becomes movable and is resolved in a
-                # subsequent iteration.
-                if (gap > 0.01 and d >= 1e-6 and gap > worst_gap
-                        and (i, j) not in stuck):
-                    worst_gap = gap
-                    worst = (i, j, d, dx, dy)
+        for i, j in pairs:
+            dx = work[j].global_x_um - work[i].global_x_um
+            dy = work[j].global_y_um - work[i].global_y_um
+            d = math.sqrt(dx * dx + dy * dy)
+            gap = required - d
+            # A coincident pair (d ~ 0) cannot be split, so it is excluded
+            # from the worst-pair search by DISTANCE (not a permanent index
+            # set): every other violation is still resolved, and if a later
+            # move separates the pair it becomes movable and is resolved in a
+            # subsequent iteration.
+            if (gap > 0.01 and d >= 1e-6 and gap > worst_gap
+                    and (i, j) not in stuck):
+                worst_gap = gap
+                worst = (i, j, d, dx, dy)
         if worst is None:
             # Settled, but a pair left at both bumps' budget still violates.
             converged = not stuck
@@ -1277,17 +1290,16 @@ def auto_resolve_collisions(
 
     # Report pairs STILL coincident after resolution (overlapping source pads
     # that no move separated); these block convergence and need a footprint fix.
-    for i in range(n):
-        for j in range(i + 1, n):
-            dx = work[j].global_x_um - work[i].global_x_um
-            dy = work[j].global_y_um - work[i].global_y_um
-            d = math.sqrt(dx * dx + dy * dy)
-            if d < 1e-6 and required - d > 0.01:
-                coincident_skipped = True
-                print(f"Warning: bumps {work[i].device_ref}:{work[i].pin_name} "
-                      f"and {work[j].device_ref}:{work[j].pin_name} are "
-                      f"coincident (overlap in source footprint); auto-resolve "
-                      f"cannot split them. Fix the footprint.", file=sys.stderr)
+    for i, j in pairs:
+        dx = work[j].global_x_um - work[i].global_x_um
+        dy = work[j].global_y_um - work[i].global_y_um
+        d = math.sqrt(dx * dx + dy * dy)
+        if d < 1e-6 and required - d > 0.01:
+            coincident_skipped = True
+            print(f"Warning: bumps {work[i].device_ref}:{work[i].pin_name} "
+                  f"and {work[j].device_ref}:{work[j].pin_name} are "
+                  f"coincident (overlap in source footprint); auto-resolve "
+                  f"cannot split them. Fix the footprint.", file=sys.stderr)
 
     movements = []
     for orig, b in zip(origins, work):
@@ -1307,13 +1319,10 @@ def auto_resolve_collisions(
                 'delta_total_um': round(dd, 4),
             })
 
-    remaining = 0
-    for i in range(n):
-        for j in range(i + 1, n):
-            dx = work[j].global_x_um - work[i].global_x_um
-            dy = work[j].global_y_um - work[i].global_y_um
-            if math.sqrt(dx * dx + dy * dy) < required - 0.01:
-                remaining += 1
+    remaining = sum(
+        1 for i, j in pairs
+        if math.hypot(work[j].global_x_um - work[i].global_x_um,
+                      work[j].global_y_um - work[i].global_y_um) < required - 0.01)
 
     report = {
         'iterations_used': iters_used,
