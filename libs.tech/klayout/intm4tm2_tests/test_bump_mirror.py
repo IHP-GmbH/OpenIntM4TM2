@@ -1573,9 +1573,10 @@ class TestRobustness:
         return min(b - a for a, b in zip(ys, ys[1:]))
 
     def test_auto_resolve_settles_two_sub_pitch_chains_on_one_die(self):
-        """One pair moves per iteration: the two chains take 23 iterations,
-        more than the 20 the resolver used to stop at, and both reach the
-        pitch within the 0.01 um tolerance."""
+        """One pair moves per iteration: the two chains take 22 moves and a
+        last search that finds nothing to move, 23 iterations, more than the
+        20 the resolver used to stop at; both reach the pitch within the
+        0.01 um tolerance."""
         from bump_mirror import auto_resolve_collisions
 
         params, bumps = self._two_pll_chains()
@@ -1600,14 +1601,14 @@ class TestRobustness:
             == 74.9844
 
     def test_auto_resolve_reads_converged_from_the_final_positions(self):
-        """At a cap of exactly 23 the last move resolves the chains but the loop
-        never gets to the empty search that used to set converged: the flag
-        follows the positions, not how the loop ended."""
+        """At a cap of 22 the last move resolves the chains but the loop stops
+        before the empty search that used to set converged: the flag follows
+        the positions, not how the loop ended."""
         from bump_mirror import auto_resolve_collisions
 
         params, bumps = self._two_pll_chains()
-        _, report = auto_resolve_collisions(bumps, params, 55.8, max_iters=23)
-        assert report["iterations_used"] == 23
+        _, report = auto_resolve_collisions(bumps, params, 55.8, max_iters=22)
+        assert report["iterations_used"] == 22
         assert report["remaining_violations"] == 0
         assert report["converged"] is True
 
@@ -1629,26 +1630,49 @@ class TestRobustness:
             bumps, params, 40.0, max_displacement_um=5.0)
         assert report["converged"] is False
         assert report["remaining_violations"] == 1
-        # 1: P0/P1 move 5 um each; 2: they are stuck; 3: P2/P3; 4: settled.
-        assert report["iterations_used"] == 4
+        # 1: P0/P1 move 5 um each, to their budget; 2: P2/P3; 3: nothing
+        # left that can move.
+        assert report["iterations_used"] == 3
         assert resolved[3].global_x_um - resolved[2].global_x_um >= 80.0 - 0.01
 
-    def test_auto_resolve_spends_its_budget_only_on_pairs_that_can_violate(self):
+    def test_auto_resolve_sets_aside_a_slanted_pair_at_its_budget(self):
+        """A pair pushed apart along a slanted line ends each bump at its
+        budget less a rounding residue (about 1e-13 um) too small to move it.
+        Before, that residue counted as room: the pair stayed the worst one
+        and took every iteration, and Q0/Q1 (4 um short) was never moved."""
+        from bump_mirror import auto_resolve_collisions
+
+        params = DrcParams()  # min_pitch 80 um
+        bumps = [
+            BumpLocation("U1", "P0", 0.0, 0.0),
+            BumpLocation("U1", "P1", 21.0, 17.0),  # 27 um apart, slanted
+            BumpLocation("U1", "Q0", 30000.0, 0.0),
+            BumpLocation("U1", "Q1", 30076.0, 0.0),
+        ]
+        resolved, report = auto_resolve_collisions(
+            bumps, params, 40.0, max_displacement_um=3.7)
+        assert report["remaining_violations"] == 1
+        assert report["iterations_used"] < 100
+        assert resolved[3].global_x_um - resolved[2].global_x_um >= 80.0 - 0.01
+
+    def test_auto_resolve_spends_its_budget_only_on_pairs_that_can_violate(
+            self, monkeypatch):
         """A chain the displacement budget cannot fix stops after the default
-        budget of pair checks, spread over the 39 neighbour pairs of the
-        chain only: 1000 bumps on a 150 um grid elsewhere on the die are out
-        of reach (75 + 2 x 10 um) and add no pair, so they cost nothing."""
+        budget of pair checks, spread over the neighbour pairs of the chain
+        only: 1000 bumps on a 150 um grid elsewhere on the die are out of
+        reach (75 + 2 x 10 um) and add no pair, so they cost nothing."""
         import bump_mirror
         from bump_mirror import auto_resolve_collisions
 
-        params = DrcParams(min_spacing_um=19.2, min_pitch_um=75.0)
         chain = [BumpLocation("U1", f"C{k}", 0.0, 69.0 * k) for k in range(40)]
         grid = [BumpLocation("U1", f"F{i}", 10000.0 + 150.0 * (i % 40),
                              150.0 * (i // 40)) for i in range(1000)]
+        monkeypatch.setattr(bump_mirror, "_RESOLVE_PAIR_CHECKS",
+                            300 * (len(chain) - 1))
+        params = DrcParams(min_spacing_um=19.2, min_pitch_um=75.0)
         _, report = auto_resolve_collisions(chain + grid, params, 55.8)
         assert report["converged"] is False
-        assert report["iterations_used"] == \
-            bump_mirror._RESOLVE_PAIR_CHECKS // 39
+        assert report["iterations_used"] == 300
 
     @needs_interconnect
     def test_bump3d_signature_contract(self):

@@ -1178,8 +1178,14 @@ def compute_bump_locations(
 # Auto-resolver -- conservative DRC-aware bump shifting
 # ---------------------------------------------------------------------------
 
-#: Pair checks the resolver may spend by default (see auto_resolve_collisions).
+#: Pair checks the resolver may spend by default (see auto_resolve_collisions):
+#: about one to two seconds of CPU, the time an input it cannot resolve costs.
 _RESOLVE_PAIR_CHECKS = 2_000_000
+
+#: Room (um) below which a bump counts as at its displacement budget. A bump
+#: pushed to its budget along a slanted line keeps a rounding residue of about
+#: 1e-13 um, too small to move it, so an exact zero test never sets it aside.
+_RESOLVE_ROOM_EPS_UM = 1e-9
 
 
 def auto_resolve_collisions(
@@ -1196,8 +1202,9 @@ def auto_resolve_collisions(
     their connecting line, splitting the deficit symmetrically. Each bump has a
     per-pillar displacement budget (max_displacement_um from origin); when the
     budget is exhausted the bump stops contributing, and a pair neither of whose
-    bumps can move is left as a violation and not tried again. Iterates until
-    convergence or max_iters.
+    bumps has room left is skipped by the search (it is tried again if a later
+    move gives one of them room back). Iterates until no violating pair can
+    move, or until max_iters.
 
     Required separation = max(e min pitch, a diameter + b min
     spacing). Coincident points (overlapping pads) cannot be split and produce
@@ -1208,11 +1215,15 @@ def auto_resolve_collisions(
         params: DRC parameters (uses min_spacing_um, min_pitch_um).
         diameter_um: passiv opening diameter (a of the rule set).
         max_displacement_um: per-bump displacement cap from origin.
-        max_iters: iteration cap. By default it is a budget of
-            ``_RESOLVE_PAIR_CHECKS`` pair checks spread over the pairs that can
-            ever violate: one pair moves per iteration, and the iterations a
-            chain of sub-pitch pads needs grow much faster than its length,
-            so a fixed count stops long chains short of the pitch.
+        max_iters: iteration cap; an iteration is one search over the pairs
+            that can violate plus at most one move. By default it bounds the
+            time instead: ``_RESOLVE_PAIR_CHECKS`` pair checks spread over
+            those pairs, and never fewer than 200 iterations (ten times the
+            fixed cap of 20 this replaced). The iterations a chain of
+            sub-pitch pads needs grow much faster than its length, so a chain
+            of more than about 50 such pads can stop short of the pitch and
+            report ``converged`` False; an input that cannot be resolved
+            spends the whole budget.
 
     Returns:
         (resolved_bumps, report) -- report has 'converged', 'moved_count',
@@ -1240,8 +1251,8 @@ def auto_resolve_collisions(
     if max_iters is None:
         max_iters = max(200, _RESOLVE_PAIR_CHECKS // max(len(pairs), 1))
 
-    coincident_skipped = False
-    stuck = set()
+    # room[k]: how far bump k may still move, kept after each of its moves.
+    room = [max_displacement_um] * n
     iters_used = 0
     for it in range(max_iters):
         iters_used = it + 1
@@ -1258,7 +1269,8 @@ def auto_resolve_collisions(
             # move separates the pair it becomes movable and is resolved in a
             # subsequent iteration.
             if (gap > 0.01 and d >= 1e-6 and gap > worst_gap
-                    and (i, j) not in stuck):
+                    and (room[i] > _RESOLVE_ROOM_EPS_UM
+                         or room[j] > _RESOLVE_ROOM_EPS_UM)):
                 worst_gap = gap
                 worst = (i, j, d, dx, dy)
         if worst is None:
@@ -1268,29 +1280,26 @@ def auto_resolve_collisions(
         ux, uy = dx / d, dy / d
         push_each = worst_gap / 2.0
 
-        moved = False
         for idx, sign in ((i, -1), (j, +1)):
-            ox, oy = origins[idx]
-            cur_disp = math.hypot(work[idx].global_x_um - ox,
-                                   work[idx].global_y_um - oy)
-            budget = max_displacement_um - cur_disp
-            if budget <= 0.0:
+            if room[idx] <= 0.0:
                 continue
-            actual = min(push_each, budget)
+            actual = min(push_each, room[idx])
             work[idx].global_x_um += sign * ux * actual
             work[idx].global_y_um += sign * uy * actual
-            moved = True
-        if not moved:
-            # Both bumps are at their displacement budget: this pair cannot be
-            # resolved here, so the search goes on to the next worst one.
-            stuck.add((i, j))
+            ox, oy = origins[idx]
+            room[idx] = max_displacement_um - math.hypot(
+                work[idx].global_x_um - ox, work[idx].global_y_um - oy)
 
-    # Report pairs STILL coincident after resolution (overlapping source pads
-    # that no move separated); these block convergence and need a footprint fix.
+    # Count the pairs still closer than required, and report those STILL
+    # coincident (overlapping source pads that no move separated); these block
+    # convergence and need a footprint fix.
+    remaining = 0
+    coincident_skipped = False
     for i, j in pairs:
-        dx = work[j].global_x_um - work[i].global_x_um
-        dy = work[j].global_y_um - work[i].global_y_um
-        d = math.sqrt(dx * dx + dy * dy)
+        d = math.hypot(work[j].global_x_um - work[i].global_x_um,
+                       work[j].global_y_um - work[i].global_y_um)
+        if d < required - 0.01:
+            remaining += 1
         if d < 1e-6 and required - d > 0.01:
             coincident_skipped = True
             print(f"Warning: bumps {work[i].device_ref}:{work[i].pin_name} "
@@ -1316,15 +1325,10 @@ def auto_resolve_collisions(
                 'delta_total_um': round(dd, 4),
             })
 
-    remaining = sum(
-        1 for i, j in pairs
-        if math.hypot(work[j].global_x_um - work[i].global_x_um,
-                      work[j].global_y_um - work[i].global_y_um) < required - 0.01)
-
     report = {
         'iterations_used': iters_used,
         # Read from the final positions, not from how the loop ended: a pass the
-        # cap stopped may still be clean, and a stuck pair still violates.
+        # cap stopped may still be clean, and a pair at its budget still violates.
         'converged': remaining == 0 and not coincident_skipped,
         'moved_count': len(movements),
         'max_delta_um': max((m['delta_total_um'] for m in movements),
