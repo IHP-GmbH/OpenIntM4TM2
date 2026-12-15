@@ -1599,6 +1599,18 @@ class TestRobustness:
         assert round(min(self._min_pitch(resolved, s) for s in "LR"), 4) \
             == 74.9844
 
+    def test_auto_resolve_reads_converged_from_the_final_positions(self):
+        """At a cap of exactly 23 the last move resolves the chains but the loop
+        never gets to the empty search that used to set converged: the flag
+        follows the positions, not how the loop ended."""
+        from bump_mirror import auto_resolve_collisions
+
+        params, bumps = self._two_pll_chains()
+        _, report = auto_resolve_collisions(bumps, params, 55.8, max_iters=23)
+        assert report["iterations_used"] == 23
+        assert report["remaining_violations"] == 0
+        assert report["converged"] is True
+
     def test_auto_resolve_leaves_a_pair_at_its_budget_and_goes_on(self):
         """A pair whose two bumps have used their displacement budget is left
         as a violation (not converged) while the other pairs still resolve.

@@ -1240,7 +1240,6 @@ def auto_resolve_collisions(
     if max_iters is None:
         max_iters = max(200, _RESOLVE_PAIR_CHECKS // max(len(pairs), 1))
 
-    converged = False
     coincident_skipped = False
     stuck = set()
     iters_used = 0
@@ -1263,8 +1262,6 @@ def auto_resolve_collisions(
                 worst_gap = gap
                 worst = (i, j, d, dx, dy)
         if worst is None:
-            # Settled, but a pair left at both bumps' budget still violates.
-            converged = not stuck
             break
 
         i, j, d, dx, dy = worst
@@ -1326,7 +1323,9 @@ def auto_resolve_collisions(
 
     report = {
         'iterations_used': iters_used,
-        'converged': converged and not coincident_skipped,
+        # Read from the final positions, not from how the loop ended: a pass the
+        # cap stopped may still be clean, and a stuck pair still violates.
+        'converged': remaining == 0 and not coincident_skipped,
         'moved_count': len(movements),
         'max_delta_um': max((m['delta_total_um'] for m in movements),
                             default=0.0),
