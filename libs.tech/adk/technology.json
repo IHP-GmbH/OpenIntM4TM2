@@ -1,11 +1,11 @@
 {
   "schema": "technology-package",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "id": "intm4tm2",
   "roles": [
     "carrier"
   ],
-  "revision": "0.12.1",
+  "revision": "0.13.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -45,13 +45,22 @@
       "cupillar_opt3",
       "sbump_sac305",
       "vendorx_microbump"
-    ]
+    ],
+    "default_method": "cupillar_opt2"
+  },
+  "adapters": {
+    "interposer": "intm4tm2",
+    "interconnect": "ihp_cupillar"
   },
   "external": {
     "wire_bond": {
       "pad_layer": "TopMetal2",
-      "opening_layer": "Passiv"
-    }
+      "opening_layer": "Passiv",
+      "profiles": {
+        "intm4tm2_wire_bond_v0": "libs.tech/adk/profiles/intm4tm2_wire_bond_v0.json"
+      }
+    },
+    "default_profile": "intm4tm2_wire_bond_v0"
   },
   "occupied_pairs": {
     "state": "measured",

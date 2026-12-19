@@ -22,8 +22,11 @@ hold what the tree itself can prove: every member path names a file here, the
 routing descriptors are the bytes the manifest binds, the revision is the PDK
 version, the grid and database unit are the technology's, the named layers,
 libraries and cells exist, the attach methods are the interconnect PDK's for this
-carrier, and the occupied GDS pairs are recomputed from the layer sheet, the rule
-decks and the descriptors rather than copied. Paths and digests are checked here
+carrier, the defaults a new system file takes (method, adapters, wire-bond
+profile) are the interconnect PDK's and this tree's, and the occupied GDS pairs
+are recomputed from the layer sheet, the rule decks and the descriptors rather
+than copied. A profile's bytes are held by the version, as every file of
+libs.tech is (test_version_content.py). Paths and digests are checked here
 too, although the technology package validator checks them again: a release of
 this repository must not depend on a tool outside it to notice a renamed file.
 Whether the manifest carries every fact a design flow needs is the validator's
@@ -80,7 +83,19 @@ def _member_paths(manifest):
     for name, descriptor in _descriptors(manifest).items():
         paths[f"routing.variants.{name}: fab.layer_set"] = descriptor["fab"]["layer_set"]
     paths["occupied_pairs.measured_by"] = manifest["occupied_pairs"]["measured_by"].split("::", 1)[0]
+    for name, path in _profiles(manifest).items():
+        paths[f"external.wire_bond.profiles.{name}"] = path
     return paths
+
+
+def _profiles(manifest):
+    """The wire-bond profiles, by id."""
+    return manifest["external"]["wire_bond"]["profiles"]
+
+
+def _interconnect_registry():
+    root = require_sibling("interconnect_pdk")
+    return json.loads((root / "manifest/interconnect_methods.json").read_text(encoding="utf-8"))
 
 
 def _strings(value):
@@ -232,10 +247,60 @@ def test_the_seal_ring_and_pad_cells_are_the_pcell_librarys():
 def test_the_attach_methods_are_the_interconnect_pdks_for_this_carrier():
     """The methods whose fab anchor names this carrier's attachment adapter,
     in the interconnect PDK's method registry."""
-    root = require_sibling("interconnect_pdk")
-    registry = json.loads((root / "manifest/interconnect_methods.json").read_text(encoding="utf-8"))
+    registry = _interconnect_registry()
     ours = {name for name, anchor in registry["fab_anchors"].items()
             if anchor.get("adk_attachment_adapter") == _manifest()["id"]}
     methods = sorted(name for name, method in registry["methods"].items() if method.get("fab_anchor") in ours)
     assert methods
     assert _manifest()["attach"]["methods"] == methods
+
+
+
+def test_the_package_is_at_the_schema_that_states_the_defaults():
+    """The defaults arrived in technology package schema 1.1, and a reader
+    reads the declared version before the members."""
+    assert _manifest()["schema_version"] == "1.1"
+
+
+@pytest.mark.needs_sibling_sources("interconnect_pdk")
+def test_the_default_method_is_the_interconnect_pdks_default():
+    """The interconnect PDK states its own default method; the package names
+    the same one, and it is one of this carrier's methods."""
+    attach = _manifest()["attach"]
+    assert attach["default_method"] == _interconnect_registry()["default_method"]
+    assert attach["default_method"] in attach["methods"]
+
+
+@pytest.mark.needs_sibling_sources("interconnect_pdk")
+def test_the_adapters_are_the_default_methods_adapters():
+    """The interposer adapter is the one the default method's fab anchor names,
+    and the interconnect adapter is the one the method names."""
+    manifest = _manifest()
+    registry = _interconnect_registry()
+    method = registry["methods"][manifest["attach"]["default_method"]]
+    anchor = registry["fab_anchors"][method["fab_anchor"]]
+    assert manifest["adapters"] == {"interposer": anchor["adk_attachment_adapter"],
+                                    "interconnect": method["adapter"]}
+
+
+def test_the_default_profile_is_one_of_the_profiles():
+    external = _manifest()["external"]
+    assert external["default_profile"] in _profiles(_manifest())
+
+
+def test_each_profile_states_the_id_it_is_listed_under():
+    stated = {name: json.loads((ROOT / path).read_text(encoding="utf-8"))["id"]
+              for name, path in _profiles(_manifest()).items()}
+    assert stated == {name: name for name in stated}
+
+
+def test_the_rules_a_profile_reads_are_in_the_files_it_names():
+    """A profile names the rule file and the layer sheet of this tree it was
+    written against, and the rule keys it reads as its pad floors are in
+    that rule file. Its die keep-out comes from the assembly rules, not from
+    here."""
+    for name, path in _profiles(_manifest()).items():
+        profile = json.loads((ROOT / path).read_text(encoding="utf-8"))
+        assert profile["pdk_layers"] == _manifest()["layer_properties"]["lyp"], name
+        rules = json.loads((ROOT / profile["pdk_rules"]).read_text(encoding="utf-8"))["rules"]
+        assert sorted(set(profile["pdk"].values()) - set(rules)) == [], name
