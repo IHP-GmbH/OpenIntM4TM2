@@ -221,6 +221,6 @@ def test_the_pdk_function_gives_the_models_capacitance(tmp_path, w_um, l_um):
     simulates for the same size, without a copied table between them.
 
     The AC measurement matches the model to below 1e-6; the perimeter term is
-    at least 0.07 % of C at these sizes, so dropping it fails at 1e-5."""
+    at least 0.14 % of C at these sizes, so dropping it fails at 1e-5."""
     measured = _measure_c(tmp_path, "cap_typ", w_um, l_um)
     assert _cmim_limits().cmim_capacitance(w_um, l_um) == pytest.approx(measured, rel=1e-5, abs=0.0)

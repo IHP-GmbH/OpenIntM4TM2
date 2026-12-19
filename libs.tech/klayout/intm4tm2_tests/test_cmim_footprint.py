@@ -96,6 +96,23 @@ EXPECTED_FAMILY = {
 PARITY_MEMBERS = ["CMIM_100fF", "CMIM_1pF"]
 
 
+def _footprint_gen():
+    spec = importlib.util.spec_from_file_location("cmim_footprint_gen_by_path", GEN_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("w_um, l_um, m", [(6.99, 6.99, 1), (12.5, 8.0, 1), (10.0, 5.0, 3)])
+def test_the_footprint_shows_the_pdk_capacitance(w_um, l_um, m):
+    """The generator keeps its own copy of the formula (it runs without the
+    PDK's Python path); hold it to cmim_capacitance, which the ngspice test
+    holds to the model."""
+    gen = _footprint_gen()
+    shown = gen.cmim_capacitance_fF(w_um, l_um, gen.load_tech(str(TECH_JSON)), m)
+    assert shown == pytest.approx(m * _cmim_limits().cmim_capacitance(w_um, l_um) * 1e15, rel=1e-12, abs=0)
+
+
 def cap_model_fF(w_um):
     """Square-cap capacitance model: C[fF] = 1.5*w^2 + 0.16*w (w in um)."""
     return 1.5 * w_um * w_um + 0.16 * w_um
