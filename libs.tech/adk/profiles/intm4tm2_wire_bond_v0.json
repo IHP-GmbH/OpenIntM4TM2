@@ -1,0 +1,21 @@
+{
+  "schema": "chiplet-flow-terminal-profile",
+  "version": "0.3",
+  "id": "intm4tm2_wire_bond_v0",
+  "pdk_rules": "libs.tech/klayout/tech/drc/rule_decks/interposer_tech_default.json",
+  "pdk_layers": "libs.tech/klayout/tech/intm4tm2.lyp",
+  "io_class": {"value": "wire_bond", "source": "format enum; the only class the exporter draws"},
+  "layer":    {"value": "TopMetal2", "source": "bondpad PCell topMetal TM2; rdl2 pin layer met4"},
+  "gds_layers": {"metal": "TopMetal2.drawing", "pad_mark": "dfpad.drawing",
+                 "opening": "Passiv.drawing", "boundary": "prBoundary.drawing"},
+  "shape":    {"value": "square", "source": "exporter IO_PAD_SHAPE; octagon gives Offgrid/Angle45"},
+  "pad_size_um":       {"assumed": 80,  "why": "bondpad PCell default diameter; no bonding source"},
+  "pitch_um":          {"assumed": 150, "why": "no bonder or wire source"},
+  "edge_clearance_um": {"assumed": 100, "why": "pad metal to prBoundary; room for a future seal ring and dicing lane of unknown width"},
+  "die_keepout_um":    {"rule": "ASM.g", "key": "ASM_g"},
+  "pdk": {"opening_enclosure": "Pas_c", "opening_min": "Pad_aR", "opening_max": "Pad_a1",
+          "opening_space": "Pad_bR", "opening_to_edge": "Pad_dR"},
+  "unknown": ["wire material, diameter, loop, length", "bond finger and package pin map",
+              "package outline and cavity", "seal ring and scribe width", "current per pad",
+              "metal under pad"]
+}
