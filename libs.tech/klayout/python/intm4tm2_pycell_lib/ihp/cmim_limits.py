@@ -137,7 +137,10 @@ def cmim_capacitance(w_um, l_um, tech_path=TECH_FILE):
     """Capacitance in F of a w_um x l_um plate, as the ngspice model gives it:
     cmim_caspec per area plus cmim_cpspec per length of the perimeter, on the
     drawn w and l. The PCell's dialog estimate also adds cmim_lwd to each
-    side; this function does not, as the model does not."""
+    side; this function does not, as the model does not.
+
+    w_um and l_um are taken through float(), as cmim_refusal takes them. The
+    function does not check the size: a tool asks cmim_refusal first."""
     caspec, cpspec = _tech(tech_path)
-    w, l = w_um * 1e-6, l_um * 1e-6
+    w, l = float(w_um) * 1e-6, float(l_um) * 1e-6
     return caspec * w * l + 2 * cpspec * (w + l)
