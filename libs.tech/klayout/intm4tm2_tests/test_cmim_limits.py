@@ -139,3 +139,9 @@ def test_a_rule_file_without_the_mim_rules_is_named(tmp_path):
 ])
 def test_the_capacitance_is_the_models(w, l, femtofarad):
     assert limits.cmim_capacitance(w, l) == pytest.approx(femtofarad * 1e-15, rel=1e-9, abs=0)
+
+
+def test_the_capacitance_takes_a_size_given_as_text():
+    """A tool reads w and l from a file as text; cmim_refusal takes them so, and
+    the capacitance of the same size must not need another conversion."""
+    assert limits.cmim_capacitance("6.99", "6.99") == limits.cmim_capacitance(6.99, 6.99)
