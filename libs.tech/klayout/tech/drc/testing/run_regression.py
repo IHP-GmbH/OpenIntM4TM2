@@ -160,6 +160,18 @@ GOLDEN = {
             'density_clean': set(),
             'density_sanity_viol': {'DEN.BND.1', 'DEN.BND.2', 'DEN.BND.3'},
             'density_sanity_clean': set(),
+            'density_window_viol': {'M4.k', 'M4Fil.k', 'M5.j', 'M5Fil.h', 'TM1.d',
+                                    'TM2.c'},
+            # Inside the window limits, which leaves the tighter global limits.
+            'density_window_limit': {'M4.k', 'M5.j'},
+            'density_global_viol': {'M4.k', 'M5.j'},
+            'density_global_limit': set(),
+            'density_slit_viol': {'Slt.i_M5', 'Slt.i_TM1', 'Slt.i_TM2'},
+            'density_slit_limit': set(),
+        },
+        # The metals differ in number, so a check on the wrong metal fails.
+        'counts': {
+            'density_slit_viol': {'Slt.i_M5': 1, 'Slt.i_TM1': 2, 'Slt.i_TM2': 3},
         },
         'defines': {
             'density_sanity_viol': {'density_sanity': 'true'},
@@ -171,6 +183,17 @@ GOLDEN = {
         'cells': {
             'lbe_viol':  {'LBE.b2', 'LBE.e.dfPad', 'LBE.e.Passiv'},
             'lbe_clean': set(),
+            'lbe_basic_viol': {'LBE.a', 'LBE.b', 'LBE.b1', 'LBE.c', 'LBE.d', 'LBE.h'},
+            'lbe_basic_limit': set(),
+            'lbe_on_seal_viol': {'LBE.d'},
+            'lbe_seal_touch': {'LBE.d'},
+        },
+        # LBE.c has two structures, a space and a notch.
+        'counts': {
+            'lbe_basic_viol': {'LBE.a': 1, 'LBE.b': 1, 'LBE.b1': 1, 'LBE.c': 2,
+                               'LBE.d': 1, 'LBE.h': 1},
+            'lbe_on_seal_viol': {'LBE.d': 3},
+            'lbe_seal_touch': {'LBE.d': 1},
         },
     },
     'metaln': {
@@ -199,6 +222,12 @@ GOLDEN = {
             'metaln_wide_pair_e_limit': set(),
             'metaln_wide_pair_f': {'M4.f', 'M5.f'},
             'metaln_wide_pair_f_limit': set(),
+            'metaln_basic_viol': {'M4.a', 'M4.b', 'M5.a', 'M5.b'},
+            'metaln_basic_limit': set(),
+        },
+        # M{n}.b has two structures, a space and a notch.
+        'counts': {
+            'metaln_basic_viol': {'M4.a': 1, 'M4.b': 2, 'M5.a': 1, 'M5.b': 2},
         },
     },
     'metalnfiller': {
@@ -272,6 +301,18 @@ GOLDEN = {
             'pad_d_overlap': {'Pad.d'},
             'pad_d_abut': {'Pad.d'},
             'pad_d_corner_touch': {'Pad.d'},
+            'pad_basic_viol': {'Pad.fR_M4', 'Pad.fR_M5', 'Pad.fR_TM1', 'Pad.fR_TM2',
+                               'Pad.i'},
+            'pad_basic_limit': set(),
+            'pad_m_viol': {'Pad.m'},
+            'pad_m_clean': set(),
+        },
+        # The metals differ in number, so a check on the wrong metal fails.
+        # Pad.m marks both pads.
+        'counts': {
+            'pad_basic_viol': {'Pad.fR_M4': 1, 'Pad.fR_M5': 2, 'Pad.fR_TM1': 3,
+                               'Pad.fR_TM2': 4, 'Pad.i': 1},
+            'pad_m_viol': {'Pad.m': 2},
         },
     },
     'sealring': {
@@ -373,6 +414,60 @@ GOLDEN = {
             'ubm_floor_clean': set(),
         },
     },
+    'passiv': {
+        'deck': 'passiv',
+        'cells': {
+            'passiv_viol':  {'Pas.a', 'Pas.b', 'Pas.c'},
+            'passiv_clean': set(),
+        },
+        # Pas.b: a space and a notch. Pas.c: a short enclosure and no TopMetal2.
+        'counts': {
+            'passiv_viol': {'Pas.a': 1, 'Pas.b': 2, 'Pas.c': 2},
+        },
+    },
+    'topvia1': {
+        'deck': 'topvia1',
+        'cells': {
+            'topvia1_viol':  {'TV1.a', 'TV1.b', 'TV1.c', 'TV1.d'},
+            'topvia1_clean': set(),
+            'topvia1_miss_viol': {'TV1.c', 'TV1.d'},
+            'topvia1_flush_viol': {'TV1.c', 'TV1.d'},
+            'topvia1_miss_clean': set(),
+        },
+        # TV1.a: one cut under the size and one over it.
+        'counts': {
+            'topvia1_viol': {'TV1.a': 2, 'TV1.b': 1, 'TV1.c': 1, 'TV1.d': 1},
+            'topvia1_miss_viol': {'TV1.c': 4, 'TV1.d': 3},
+            'topvia1_flush_viol': {'TV1.c': 1, 'TV1.d': 2},
+        },
+    },
+    'topmetal1': {
+        'deck': 'topmetal1',
+        'cells': {
+            'topmetal1_viol':  {'TM1.a', 'TM1.b'},
+            'topmetal1_clean': set(),
+        },
+        # TM1.b has two structures, a space and a notch.
+        'counts': {
+            'topmetal1_viol': {'TM1.a': 1, 'TM1.b': 2},
+        },
+    },
+    'topvia2': {
+        'deck': 'topvia2',
+        'cells': {
+            'topvia2_viol':  {'TV2.a', 'TV2.b', 'TV2.c', 'TV2.d'},
+            'topvia2_clean': set(),
+            'topvia2_miss_viol': {'TV2.c', 'TV2.d'},
+            'topvia2_flush_viol': {'TV2.c', 'TV2.d'},
+            'topvia2_miss_clean': set(),
+        },
+        # TV2.a: one cut under the size and one over it.
+        'counts': {
+            'topvia2_viol': {'TV2.a': 2, 'TV2.b': 1, 'TV2.c': 1, 'TV2.d': 1},
+            'topvia2_miss_viol': {'TV2.c': 4, 'TV2.d': 3},
+            'topvia2_flush_viol': {'TV2.c': 1, 'TV2.d': 2},
+        },
+    },
     'topmetal1filler': {
         'deck': 'topmetal1filler',
         'cells': {
@@ -399,6 +494,11 @@ GOLDEN = {
             'topmetal2_wide_pair_bR_limit': set(),
             'topmetal2_wide_notch_bR': {'TM2.bR'},
             'topmetal2_wide_notch_bR_limit': set(),
+            'topmetal2_basic_viol': {'TM2.a', 'TM2.b'},
+            'topmetal2_basic_limit': set(),
+        },
+        'counts': {
+            'topmetal2_basic_viol': {'TM2.a': 1, 'TM2.b': 2},
         },
     },
     'topmetal2filler': {
@@ -430,11 +530,15 @@ GOLDEN = {
         'cells': {
             'via4_viol':  {'V4.b1', 'V4.c1', 'M5.c1'},
             'via4_clean': set(),
+            'via4_basic_viol': {'V4.a', 'V4.b', 'V4.c', 'V4.c2'},
+            'via4_basic_limit': set(),
         },
         # Six V4.c1 markers, one of them the half of a cut that lands off the
         # film: a deck that dropped whole cuts touching the film would read five.
         'counts': {
             'via4_viol': {'V4.c1': 6},
+            # V4.a: one cut under the size and one over it.
+            'via4_basic_viol': {'V4.a': 2, 'V4.b': 1, 'V4.c': 1, 'V4.c2': 1},
         },
     },
 }
@@ -450,7 +554,7 @@ GOLDEN['sealring']['defines'] = {
 # The deck-registry CI check asserts that the decks covered by GOLDEN plus this
 # set exactly equal the full deck registry, so a NEW deck cannot be added
 # without either a fixture in GOLDEN or an explicit acknowledgement here.
-KNOWN_UNTESTED_DECKS = frozenset({'topvia1', 'topmetal1', 'topvia2', 'passiv'})
+KNOWN_UNTESTED_DECKS = frozenset()
 
 
 def run_table(table: str, spec: dict, unit_dir: Path, run_dir: Path,

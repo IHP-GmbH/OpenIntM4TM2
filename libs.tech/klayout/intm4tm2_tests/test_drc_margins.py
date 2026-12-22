@@ -80,6 +80,7 @@ M4, M5, VIA4, MIM, TM1, TM2 = (50, 0), (67, 0), (66, 0), (36, 0), (126, 0), (134
 M5_SLIT, TM1_SLIT, SEAL = (67, 24), (126, 24), (39, 0)
 PASSIV, PILLAR, SBUMP = (9, 0), (9, 35), (9, 36)
 DF_PILLAR, DF_SBUMP, DFPAD, RECOG = (41, 35), (41, 36), (41, 0), (99, 0)
+TOPVIA1, TOPVIA2, LBE = (125, 0), (133, 0), (157, 0)
 
 # The structures at a known distance inside the window: rule -> thinnest um.
 KNOWN = {"M4.a": 0.22, "M5.a": 0.22, "M5.b": 0.24, "V4.c": 0.02, "MIM.c": 0.7, "MIM.e": 0.7,
@@ -94,7 +95,8 @@ SLITS = "7_3_metalslits.drc"
 SLIT_LOOP = ("slt_metal_cfg.each do |slt_abbrev, slt_met, slt_met_slit, slt_exempt, "
              "slt_g_applies, slt_sep_rules|")
 # The table rules whose deck output is polygons, so the tool taps them.
-TAPPED = {"Pas.c", "Padc.c", "Padb.c", "Pad.d", "MIM.c", "Slt.g_M5", "Slt.g_TM1"}
+TAPPED = {"TV1.c", "TV1.d", "TV2.c", "TV2.d", "Pas.c", "Padc.c", "Padb.c", "Pad.d",
+          "MIM.c", "Slt.g_M5", "Slt.g_TM1", "LBE.d"}
 
 
 def _reads_seal(text, seal):
@@ -227,7 +229,7 @@ def test_the_rules_measured_against_the_seal_ring_are_the_ones_that_read_it():
 def test_the_tool_taps_the_deck_lines_of_its_rules_and_nothing_else():
     """In the copy of each TAPS deck two lines change, the check and then the join, and
     each reads as before without what the tap put in, which sits right before the check's
-    .polygons and right after the join's branch. The rules tapped are TAPPED: the five
+    .polygons and right after the join's branch. The rules tapped are TAPPED: the
     named ones, and Slt.g on each slit row whose Slt.g flag is true."""
     tapped = set()
     for name, deck in dm.TAPS.items():
@@ -238,7 +240,8 @@ def test_the_tool_taps_the_deck_lines_of_its_rules_and_nothing_else():
         assert len(changed) == 2, name
         (check, tapped_check), (join, tapped_join) = changed
         assert tapped_check.replace(f'.margin_tap("{name}")', "") == check
-        assert tapped_check.rstrip().endswith(f'.margin_tap("{name}").polygons')
+        assert tapped_check.rstrip().endswith((f'.margin_tap("{name}").polygons',
+                                               f'.margin_tap("{name}").polygons(1.dbu)'))
         assert tapped_join.replace(f'.margin_branch("{name}")', "") == join
         assert tapped_join.rstrip().endswith(f'.margin_branch("{name}"))')
         tapped.add(name)
@@ -483,8 +486,8 @@ def test_without_a_seal_ring_the_seal_rules_read_unmeasured(tmp_path, clean_env)
 @pytest.mark.live_tool
 def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     """A Passiv opening, a pillar opening, a solder-bump opening and a MIM with no metal
-    under them, a Metal5 and a TopMetal1 slit inside a MIM, and a pad opening on
-    EdgeSeal: the deck flags each
+    under them, a TopVia1 and a TopVia2 with no metal, a Metal5 and a TopMetal1 slit
+    inside a MIM, and a pad opening and an LBE on EdgeSeal: the deck flags each
     whatever the distance, so every tapped rule reads flagged, first."""
     layout, box = _top()
     box(PASSIV, 100, 100, 110, 110)                       # Pas.c: no TopMetal2
@@ -502,6 +505,9 @@ def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     box(TM1_SLIT, 505, 305, 508, 315)
     box(PASSIV, 700, 785, 720, 795)                       # Pad.d: a pad opening on EdgeSeal
     box(DFPAD, 700, 785, 720, 795)
+    box(TOPVIA1, 100, 300, 100.42, 300.42)                # TV1.c, TV1.d: no metal
+    box(TOPVIA2, 200, 300, 200.9, 300.9)                  # TV2.c, TV2.d: no metal
+    box(LBE, 300, 595, 500, 795)                          # LBE.d: on EdgeSeal
     gds = tmp_path / "outright.gds"
     layout.write(str(gds))
     record = dm.measure(gds, tmp_path / "out", env=clean_env)
