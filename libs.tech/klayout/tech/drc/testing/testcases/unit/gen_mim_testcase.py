@@ -7,6 +7,11 @@ PASS / FAIL structures labeled by text on layer 63/0.
 
 The layout has these top cells, each checked as a whole by run_regression.py:
   - mim_flush_viol : Metal5 flush with the MIM -> {MIM.c}
+  - mim_via_viol : TopVia1 and Vmim too near the edge of the MIM, on it, across it
+    or with no MIM -> {MIM.d, MIM.h}; MIM.h for the two with a via across the edge
+  - mim_novia_viol : TopMetal1 over a MIM without a via there -> {MIM.e.NoVia}
+  - mim_via_clean : TopMetal1 across the edge of a MIM with a via, and a TopVia1
+    clear of the MIM or flush with it from outside -> {}
   - mim_viol : one violating structure per rule
                -> expects {MIM.a, MIM.b, MIM.c, MIM.d, MIM.e, MIM.f, MIM.g,
                            MIM.h, MIM.gR}
@@ -16,15 +21,16 @@ Rules exercised (deck 6_11_mim.drc):
   - MIM.a  : min. MIM width is 1.14 um
   - MIM.b  : min. MIM space is 0.60 um
   - MIM.c  : min. Metal5 enclosure of MIM is 0.60 um (plus no-landing miss branch)
-  - MIM.d  : min. MIM enclosure of TopVia1 is 0.36 um
+  - MIM.d  : min. MIM enclosure of TopVia1 or Vmim is 0.36 um
   - MIM.e  : min. TopMetal1 space to MIM is 0.60 um
+  - MIM.e.NoVia : TopMetal1 over a MIM has a via to it there
   - MIM.f  : min. MIM area per device is 1.30 um2 (exactly 1.30 is legal)
   - MIM.g  : max. MIM area per device is 5625.00 um2 (exactly 5625 is legal)
   - MIM.h  : every MIM device must completely cover a TopVia1 or Vmim via
   - MIM.gR : max. recommended total MIM area per chip is 174800.00 um2
 
 Every MIM plate that is not meant to violate MIM.c / MIM.h carries a legal
-Metal5 landing (enclosure 0.60) and one covered Vmim via, so each construct
+Metal5 landing (enclosure 0.60) and one covered Vmim via under TopMetal1, so each construct
 fires exactly its own rule. The MIM.gR budget in mim_viol comes from an array
 of 74x74 um plates (5476 um2 each, below the per-device MIM.g limit) whose
 total pushes the cell above 174800 um2.
@@ -53,6 +59,7 @@ MIM_C = 0.60      # Mim_c : min Metal5 enclosure of MIM (um)
 MIM_D = 0.36      # Mim_d : min MIM enclosure of TopVia1 (um)
 MIM_E = 0.60      # Mim_e : min TopMetal1 space to MIM (um)
 TV1 = 0.42        # TopVia1 / Vmim cut size used in the tests (um)
+TV1_D = 0.42      # TV1_d : min TopMetal1 enclosure of TopVia1 / Vmim (um)
 GRID = 0.005      # 5 nm layout grid (um)
 
 
@@ -81,8 +88,8 @@ class _Layers:
 
 def _mim_plate(cell, ly, x0, y0, x1, y1, m5=True, via=True):
     """Draw a MIM plate; by default with a legal Metal5 landing (enclosure
-    MIM_C) and one centered, covered Vmim via so only the rule under test can
-    fire on this plate."""
+    MIM_C) and one centered, covered Vmim via under TopMetal1 so only the rule under
+    test can fire on this plate."""
     _box(cell, ly.mim, x0, y0, x1, y1)
     if m5:
         _box(cell, ly.m5, x0 - MIM_C, y0 - MIM_C, x1 + MIM_C, y1 + MIM_C)
@@ -90,6 +97,7 @@ def _mim_plate(cell, ly, x0, y0, x1, y1, m5=True, via=True):
         vx = _snap(x0 + ((x1 - x0) - TV1) / 2)
         vy = _snap(y0 + ((y1 - y0) - TV1) / 2)
         _box(cell, ly.vmim, vx, vy, vx + TV1, vy + TV1)
+        _box(cell, ly.tm1, vx - TV1_D, vy - TV1_D, vx + TV1 + TV1_D, vy + TV1 + TV1_D)
 
 
 def build():
@@ -167,12 +175,12 @@ def build():
 
     # Small MIM device: Metal5 encloses by exactly 0.60 (legal), TopVia1
     # enclosed by MIM by exactly 0.36 (legal) and covered (MIM.h legal), and
-    # a TopMetal1 top plate fully INSIDE the MIM (as the MIM PCell draws it)
-    # which must NOT fire MIM.e.
+    # a TopMetal1 top plate over the MIM, joined to it by the via, which must NOT
+    # fire MIM.e; it reaches 0.06 past the MIM to enclose the via by 0.42.
     _mim_plate(clean, ly, 0.0, 0.0, 3.0, 3.0, via=False)
     _box(clean, ly.tv1, MIM_D, MIM_D, MIM_D + TV1, MIM_D + TV1)
-    _box(clean, ly.tm1, 0.30, 0.30, 2.70, 2.70)
-    _text(clean, ly.tx, 0.0, 3.3, "MIM.c/d/h PASS (enc 0.60/0.36), TM1 inside")
+    _box(clean, ly.tm1, MIM_D - TV1_D, MIM_D - TV1_D, 2.70, 2.70)
+    _text(clean, ly.tx, 0.0, 3.3, "MIM.c/d/h PASS (enc 0.60/0.36), TM1 on the via")
 
     # Exact-limit spacing pair: two 2x2 devices exactly 0.60 apart (MIM.b
     # legal) and a TopMetal1 plate exactly 0.60 away from MIM (MIM.e legal).
@@ -201,6 +209,46 @@ def build():
     _mim_plate(flush, ly, 30.0, 0.0, 35.0, 5.0, m5=False)
     _box(flush, ly.m5, 30.0, 0.0, 35.0, 5.0)
     _text(flush, ly.tx, 30.0, 6.0, "MIM.c FAIL (flush on all sides)")
+
+    # ---- MIM.d on either via: near the edge, on it, across it, no MIM ------ #
+    vias = layout.create_cell("mim_via_viol")
+    for k, (via, x, label) in enumerate(((ly.vmim, 0.20, "Vmim enc 0.20"),
+                                         (ly.vmim, 0.0, "Vmim flush"),
+                                         (ly.vmim, -TV1 / 2, "Vmim half off"),
+                                         (ly.tv1, -TV1 / 2, "TopVia1 half off"))):
+        _mim_plate(vias, ly, 30.0 * k, 0.0, 30.0 * k + 5.0, 5.0)
+        _box(vias, via, 30.0 * k + x, 1.0, 30.0 * k + x + TV1, 1.0 + TV1)
+        _text(vias, ly.tx, 30.0 * k, 6.0, f"MIM.d FAIL ({label})")
+    _box(vias, ly.vmim, 120.0, 1.0, 120.0 + TV1, 1.0 + TV1)
+    _text(vias, ly.tx, 120.0, 6.0, "MIM.d FAIL (Vmim, no MIM)")
+
+    # ---- TopMetal1 over a MIM whose only via is under another TopMetal1 ----- #
+    novia = layout.create_cell("mim_novia_viol")
+    for k, (box, label) in enumerate((((1.0, -5.0, 3.0, 15.0), "crosses it"),
+                                      ((1.0, 1.0, 3.0, 9.0), "inside it"),
+                                      ((-5.0, 1.0, 3.0, 3.0), "enters it"))):
+        x = 40.0 * k
+        _mim_plate(novia, ly, x, 0.0, x + 10.0, 10.0)
+        _box(novia, ly.tm1, x + box[0], box[1], x + box[2], box[3])
+        _text(novia, ly.tx, x, 16.0, f"MIM.e.NoVia FAIL (TopMetal1 {label})")
+
+    legal = layout.create_cell("mim_via_clean")
+    for k, via in enumerate((ly.vmim, ly.tv1)):
+        x = 40.0 * k
+        _mim_plate(legal, ly, x, 0.0, x + 10.0, 10.0, via=False)
+        _box(legal, via, x + 5.0, 5.0, x + 5.0 + TV1, 5.0 + TV1)
+        _box(legal, ly.tm1, x + 4.0, -5.0, x + 7.0, 15.0)
+        _text(legal, ly.tx, x, 16.0, "MIM.e.NoVia PASS (crosses the MIM, with a via)")
+    _mim_plate(legal, ly, 80.0, 0.0, 90.0, 10.0)
+    _box(legal, ly.m5, 90.0, 0.0, 95.0, 5.0)
+    _box(legal, ly.tv1, 92.0, 2.0, 92.0 + TV1, 2.0 + TV1)
+    _box(legal, ly.tm1, 91.0, 1.0, 94.0, 4.0)
+    _text(legal, ly.tx, 80.0, 16.0, "MIM.d PASS (TopVia1 clear of the MIM)")
+    _mim_plate(legal, ly, 120.0, 0.0, 130.0, 10.0)
+    _box(legal, ly.m5, 130.0, 0.0, 135.0, 10.0)
+    _box(legal, ly.tv1, 130.0, 4.79, 130.0 + TV1, 4.79 + TV1)
+    _box(legal, ly.tm1, 124.0, 4.0, 131.0, 6.0)
+    _text(legal, ly.tx, 120.0, 16.0, "MIM.d PASS (TopVia1 flush with the MIM, outside)")
 
     return layout
 

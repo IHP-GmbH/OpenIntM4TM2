@@ -152,7 +152,9 @@ GOLDEN = {
             'copperpillar_clean': set(),
             'copperpillar_flush_side_viol': {'Padc.c'},
             'copperpillar_flush_all_viol': {'Padc.c'},
+            'copperpillar_on_seal_viol': {'Padc.d'},
         },
+        'counts': {'copperpillar_on_seal_viol': {'Padc.d': 2}},
     },
     'density': {
         'deck': 'density',
@@ -185,17 +187,27 @@ GOLDEN = {
         'cells': {
             'lbe_viol':  {'LBE.b2', 'LBE.e.dfPad', 'LBE.e.Passiv'},
             'lbe_clean': set(),
-            'lbe_basic_viol': {'LBE.a', 'LBE.b', 'LBE.b1', 'LBE.c', 'LBE.d', 'LBE.h'},
+            'lbe_basic_viol': {'LBE.a', 'LBE.b', 'LBE.b1', 'LBE.c', 'LBE.h'},
             'lbe_basic_limit': set(),
+            'lbe_seal_viol': {'LBE.d'},
+            'lbe_seal_limit': set(),
             'lbe_on_seal_viol': {'LBE.d'},
             'lbe_seal_touch': {'LBE.d'},
+            'lbe_outside_seal_viol': {'LBE.d'},
+            'lbe_inner_seal_viol': {'LBE.d'},
+            'lbe_open_seal_clean': set(),
+            'lbe_on_pad_viol': {'LBE.e.dfPad', 'LBE.e.Passiv'},
         },
         # LBE.c has two structures, a space and a notch.
         'counts': {
             'lbe_basic_viol': {'LBE.a': 1, 'LBE.b': 1, 'LBE.b1': 1, 'LBE.c': 2,
-                               'LBE.d': 1, 'LBE.h': 1},
+                               'LBE.h': 1},
+            'lbe_seal_viol': {'LBE.d': 1},
             'lbe_on_seal_viol': {'LBE.d': 3},
             'lbe_seal_touch': {'LBE.d': 1},
+            'lbe_outside_seal_viol': {'LBE.d': 3},
+            'lbe_inner_seal_viol': {'LBE.d': 2},
+            'lbe_on_pad_viol': {'LBE.e.dfPad': 2, 'LBE.e.Passiv': 3},
         },
     },
     'metaln': {
@@ -270,10 +282,19 @@ GOLDEN = {
             },
             'metalslits_clean': set(),
             'metalslits_flush_viol': {'Slt.g_M5', 'Slt.g_TM1'},
+            'metalslits_overlap_viol': {'Slt.f_M4', 'Slt.f_M5', 'Slt.f_TM1', 'Slt.f_TM2',
+                                        'Slt.h2_M4', 'Slt.h2_M5', 'Slt.h3', 'Slt.h4'},
         },
         # One marker per touching side: a slit touched on one side (two of them on
         # TopMetal1, so that the metals differ in number), one on all four.
-        'counts': {'metalslits_flush_viol': {'Slt.g_M5': 5, 'Slt.g_TM1': 6}},
+        # Slt.f: a slit half off its metal and one to four with none. Slt.h: one marker
+        # per via in a slit or across its edge; Slt.h3 has a TopVia2 at 0.5 as well.
+        'counts': {
+            'metalslits_flush_viol': {'Slt.g_M5': 5, 'Slt.g_TM1': 6},
+            'metalslits_overlap_viol': {
+                'Slt.f_M4': 2, 'Slt.f_M5': 3, 'Slt.f_TM1': 4, 'Slt.f_TM2': 5,
+                'Slt.h2_M4': 2, 'Slt.h2_M5': 4, 'Slt.h3': 5, 'Slt.h4': 2},
+        },
     },
     'mim': {
         'deck': 'mim',
@@ -282,9 +303,15 @@ GOLDEN = {
                           'MIM.f', 'MIM.g', 'MIM.h', 'MIM.gR'},
             'mim_clean': set(),
             'mim_flush_viol': {'MIM.c'},
+            'mim_via_viol': {'MIM.d', 'MIM.h'},
+            'mim_novia_viol': {'MIM.e.NoVia'},
+            'mim_via_clean': set(),
         },
         # One marker per flush side: a device flush on one side, one on all four.
-        'counts': {'mim_flush_viol': {'MIM.c': 5}},
+        'counts': {'mim_flush_viol': {'MIM.c': 5},
+                   # MIM.h also reports a MIM with a via across its edge, whatever else it covers.
+                   'mim_via_viol': {'MIM.d': 5, 'MIM.h': 2},
+                   'mim_novia_viol': {'MIM.e.NoVia': 3}},
     },
     'offgrid': {
         'deck': 'offgrid',
@@ -417,7 +444,11 @@ GOLDEN = {
             'solderbump_clean': set(),
             'solderbump_flush_side_viol': {'Padb.c'},
             'solderbump_flush_all_viol': {'Padb.c'},
+            'solderbump_on_seal_viol': {'Padb.d'},
         },
+        # Half on the seal and inside it, one marker each; the octagon that touches it
+        # has three, one per edge that faces it.
+        'counts': {'solderbump_on_seal_viol': {'Padb.d': 5}},
     },
     'ubm_floor': {
         'deck': 'ubm_floor',
@@ -448,12 +479,15 @@ GOLDEN = {
             'topvia1_miss_viol': {'TV1.c', 'TV1.d'},
             'topvia1_flush_viol': {'TV1.c', 'TV1.d'},
             'topvia1_miss_clean': set(),
+            'topvia1_vmim_viol': {'TV1.d'},
+            'topvia1_vmim_clean': set(),
         },
         # TV1.a: one cut under the size and one over it.
         'counts': {
             'topvia1_viol': {'TV1.a': 2, 'TV1.b': 1, 'TV1.c': 1, 'TV1.d': 1},
             'topvia1_miss_viol': {'TV1.c': 4, 'TV1.d': 3},
             'topvia1_flush_viol': {'TV1.c': 1, 'TV1.d': 2},
+            'topvia1_vmim_viol': {'TV1.d': 4},
         },
     },
     'topmetal1': {

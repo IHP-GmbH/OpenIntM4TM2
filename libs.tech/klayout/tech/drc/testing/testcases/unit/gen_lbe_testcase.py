@@ -11,14 +11,22 @@ The layout has these top cells, each checked as a whole by run_regression.py:
   - lbe_clean: near-limit legal versions            -> expects {} (also guards the
                pre-existing LBE.a/b/b1/c/d/h rules and exercises LBE.b2 at its
                legal area limit of exactly 30000 um^2)
-  - lbe_basic_viol, lbe_basic_limit: LBE.a, .b, .b1, .c (a space and a notch) and .d
+  - lbe_basic_viol, lbe_basic_limit: LBE.a, .b, .b1 and .c (a space and a notch)
     5 nm past the limit and at it, and LBE.h with a closed ring; the U of LBE.c at
     its limit is the open twin of that ring
-    -> {LBE.a, LBE.b, LBE.b1, LBE.c, LBE.d, LBE.h}, {}
+    -> {LBE.a, LBE.b, LBE.b1, LBE.c, LBE.h}, {}
+  - lbe_seal_viol, lbe_seal_limit: LBE.d 5 nm past the limit and at it -> {LBE.d}, {}
   - lbe_on_seal_viol: an LBE that overlaps the EdgeSeal ring from inside, one that
     crosses it and one that overlaps it from outside -> {LBE.d}
   - lbe_seal_touch: an LBE that touches the ring from inside, reported once
     -> {LBE.d}
+  - lbe_outside_seal_viol: an LBE outside the ring, touching it, near it and far
+    from it -> {LBE.d}
+  - lbe_inner_seal_viol: an LBE over an EdgeSeal strip and one over a second ring,
+    both inside the ring -> {LBE.d}
+  - lbe_open_seal_clean: an LBE near an EdgeSeal that does not close -> {}
+  - lbe_on_pad_viol: a pad inside an LBE and across its edge, and a Passiv that
+    touches one -> {LBE.e.dfPad, LBE.e.Passiv}
 
 CAUTION on the pre-existing rules of the deck:
   LBE.a  min LBE width      = 100 um   -> all LBE boxes are >= 120 um wide
@@ -115,7 +123,7 @@ def build():
     _box(clean, lbe, 0.0, 300.0, 200.0, 500.0)
     _text(clean, tx, 0.0, 510.0, "LBE clean (LBE.c gap 100)")
 
-    # LBE.a, .b, .b1, .c, .d and .h. Structures are at least 300 um apart.
+    # LBE.a, .b, .b1, .c and .h. Structures are at least 300 um apart.
     es = layout.layer(*L_EDGESEAL)
     for name, off in (("lbe_basic_viol", STEP), ("lbe_basic_limit", 0.0)):
         cell = layout.create_cell(name)
@@ -136,7 +144,11 @@ def build():
         if off:      # a closed ring has no form at a limit
             _ring(cell, lbe, 2600.0, 1100.0, 2800.0, 1300.0, 100.0)
             _text(cell, tx, 2500.0, 980.0, "LBE.h: closed ring")
-        # LBE.d: an EdgeSeal ring with a 600 x 600 hole, the LBE nearest its right side.
+
+    # LBE.d: an EdgeSeal ring with a 600 x 600 hole, the LBE nearest its right side.
+    # In cells of their own, for an LBE outside the ring violates LBE.d as well.
+    for name, off in (("lbe_seal_viol", STEP), ("lbe_seal_limit", 0.0)):
+        cell = layout.create_cell(name)
         _ring(cell, es, 0.0, 2000.0, 600.0, 2600.0, 20.0)
         right = 600.0 - LBE_D + off
         _box(cell, lbe, right - 200.0, 2200.0, right, 2400.0)
@@ -153,6 +165,37 @@ def build():
         for x, y, label in boxes:
             _box(cell, lbe, x, y, x + 200.0, y + 200.0)
             _text(cell, tx, x, y - 20.0, f"LBE.d: {label}")
+
+    # LBE.d outside the ring; an EdgeSeal that does not close has no inside to be out of.
+    cell = layout.create_cell("lbe_outside_seal_viol")
+    _ring(cell, es, 0.0, 0.0, 1000.0, 1000.0, 20.0)
+    for x, label in ((1020.0, "touches it from outside"), (1370.0, "350 um outside"),
+                     (3000.0, "far outside")):
+        _box(cell, lbe, x, 400.0, x + 200.0, 600.0)
+        _text(cell, tx, x, 380.0, f"LBE.d: {label}")
+    cell = layout.create_cell("lbe_inner_seal_viol")
+    _ring(cell, es, 0.0, 0.0, 3000.0, 3000.0, 20.0)
+    _box(cell, es, 500.0, 1000.0, 520.0, 2000.0)
+    _ring(cell, es, 1500.0, 1000.0, 2500.0, 2000.0, 20.0)
+    for x, label in ((400.0, "over a strip in the ring"), (1400.0, "over a ring in the ring")):
+        _box(cell, lbe, x, 1400.0, x + 200.0, 1600.0)
+        _text(cell, tx, x, 1380.0, f"LBE.d: {label}")
+    cell = layout.create_cell("lbe_open_seal_clean")
+    _box(cell, es, 0.0, 0.0, 20.0, 1000.0)
+    _box(cell, lbe, 30.0, 400.0, 230.0, 600.0)
+    _text(cell, tx, 30.0, 380.0, "LBE.d PASS (the EdgeSeal does not close)")
+
+    # LBE.e on the pad itself, one structure more on Passiv so that the two differ in number.
+    cell = layout.create_cell("lbe_on_pad_viol")
+    for row, (layer, name, offsets) in enumerate((
+            (dfpad, "dfPad", ((50.0, "inside the LBE"), (150.0, "across its edge"))),
+            (passiv, "Passiv", ((50.0, "inside the LBE"), (150.0, "across its edge"),
+                                (200.0, "touches it"))))):
+        for k, (dx, label) in enumerate(offsets):
+            x, y = 500.0 * k, 500.0 * row
+            _box(cell, lbe, x, y, x + 200.0, y + 200.0)
+            _box(cell, layer, x + dx, y + 50.0, x + dx + 100.0, y + 150.0)
+            _text(cell, tx, x, y - 20.0, f"LBE.e.{name} FAIL ({label})")
 
     return layout
 

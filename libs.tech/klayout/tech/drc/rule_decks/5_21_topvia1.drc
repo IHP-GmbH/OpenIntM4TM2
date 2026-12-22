@@ -59,13 +59,16 @@ if BEOL
     tv1_c_l2.forget
     tv1_c_l.forget
 
-    # Rule TV1.d: Min. TopMetal1 enclosure of TopVia1 is 0.42um
+    # Rule TV1.d: Min. TopMetal1 enclosure of TopVia1 or Vmim is 0.42um
     logger.info('Executing rule TV1.d')
     tv1_d_value = fetch_rule(drc_rules, 'TV1_d')
-    tv1_d_l1 = topvia1_nseal.enclosed(topmetal1_drw, tv1_d_value.um, euclidian).polygons(1.dbu)
-    tv1_d_l2 = topvia1_nseal.not(topmetal1_drw)
+    # Vmim takes the place of TopVia1 on a MIM and lands on the same TopMetal1.
+    tv1_d_vias = topvia1_nseal.join(vmim_drw)
+    tv1_d_l1 = tv1_d_vias.enclosed(topmetal1_drw, tv1_d_value.um, euclidian).polygons(1.dbu)
+    tv1_d_l2 = tv1_d_vias.not(topmetal1_drw)
     tv1_d_l = tv1_d_l1.join(tv1_d_l2)
-    tv1_d_l.output('TV1.d', "5.21. TV1.d : Min. TopMetal1 enclosure of TopVia1 is #{tv1_d_value} um")
+    tv1_d_l.output('TV1.d', "5.21. TV1.d : Min. TopMetal1 enclosure of TopVia1 or Vmim is #{tv1_d_value} um")
+    tv1_d_vias.forget
     tv1_d_l1.forget
     tv1_d_l2.forget
     tv1_d_l.forget

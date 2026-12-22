@@ -9,6 +9,8 @@ Generate the TopVia1 DRC unit testcase (`topvia1.gds`) for the interposer.
   - topvia1_miss_viol : cuts with no metal on one side or both, or partly off it
                    -> {TV1.c, TV1.d}
   - topvia1_flush_viol: a cut flush with Metal5 on one side and with TopMetal1 on two
+  - topvia1_vmim_viol, topvia1_vmim_clean: TV1.d on Vmim, the via of a MIM
+                   -> {TV1.d}, {}
   - topvia1_miss_clean: a cut in EdgeSeal, which these rules leave out, and one on a MIM
                    -> {}
 
@@ -30,6 +32,7 @@ L_LOWER = (67, 0)     # Metal5
 L_UPPER = (126, 0)    # TopMetal1
 L_EDGESEAL = (39, 0)
 L_MIM = (36, 0)
+L_VMIM = (129, 0)
 L_TEXT = (63, 0)
 
 SIZE = 0.42       # TV1_a
@@ -119,6 +122,24 @@ def _legal_cuts(layout):
     _text(cell, tx, x, 3.0, "on a MIM")
 
 
+def _vmim_cuts(layout):
+    """TV1.d on Vmim, which takes the place of TopVia1 on a MIM: the right edge of
+    TopMetal1 from the right edge of the cut, or None for no TopMetal1."""
+    vmim, lower, upper, mim, tx = (layout.layer(*lay)
+                                   for lay in (L_VMIM, L_LOWER, L_UPPER, L_MIM, L_TEXT))
+    for name, edges in (("topvia1_vmim_viol", (ENC_UPPER - STEP, 0.0, -SIZE / 2, None)),
+                        ("topvia1_vmim_clean", (ENC_UPPER,))):
+        cell = layout.create_cell(name)
+        for k, edge in enumerate(edges):
+            x = k * STRIDE
+            _box(cell, vmim, x, 0.0, x + SIZE, SIZE)
+            _box(cell, mim, x - 1.0, -1.0, x + SIZE + 1.0, SIZE + 1.0)
+            _box(cell, lower, x - 2.0, -2.0, x + SIZE + 2.0, SIZE + 2.0)
+            if edge is not None:
+                _box(cell, upper, x - MARGIN, -MARGIN, x + SIZE + edge, SIZE + MARGIN)
+            _text(cell, tx, x, 3.0, "no TopMetal1" if edge is None else f"TopMetal1 {edge:.3f}")
+
+
 def build():
     layout = db.Layout()
     layout.dbu = 0.001
@@ -126,6 +147,7 @@ def build():
     _structures(layout, "topvia1_clean", 0.0)
     _missing_metal(layout)
     _legal_cuts(layout)
+    _vmim_cuts(layout)
     return layout
 
 

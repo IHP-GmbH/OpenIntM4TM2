@@ -11,6 +11,8 @@ The layout has these top cells, each checked as a whole by run_regression.py:
       plus {Slt.g_M5, Slt.g_TM1, Slt.h2_M4, Slt.h2_M5, Slt.h3, Slt.h4}
   - metalslits_clean: near-limit legal counterparts -> expects {}
   - metalslits_flush_viol: a MIM that touches the slit -> {Slt.g_M5, Slt.g_TM1}
+  - metalslits_overlap_viol: a slit partly or wholly off its metal, and a via in a
+    slit or across its edge -> {Slt.f_*, Slt.h2_M4, Slt.h2_M5, Slt.h3, Slt.h4}
 
 Grid layout: one row per metal (y pitch 100 um), one column per structure
 (x pitch 100 um). Structures are >= 60 um apart, far above the largest spacing
@@ -167,6 +169,12 @@ def build():
             _box(clean, tv1, 7 * COL + 0.28, y + 5.0, 7 * COL + 0.7, y + 5.42)
             _text(clean, tx, 7 * COL - 10.0, y + 8.0, "Slt.h2_M5 PASS (TopVia1 sep=0.3)")
 
+        if ab == "TM1":
+            # second output of Slt.h3: TopVia2 at exactly 1.0, left of the plate, with no metal of its own
+            tv2 = layout.layer(*L_TOPVIA2)
+            _box(clean, tv2, 7 * COL - 0.9, y + 5.0, 7 * COL, y + 5.9)
+            _text(clean, tx, 7 * COL - 10.0, y + 8.0, "Slt.h3 PASS (TopVia2 sep=1.0)")
+
         # col 8 - Slt.c satisfied by slits: 40x40 plate with two legal slits
         # (3 wide, 19/18 long, enclosure 1.0, 1 um metal web between them);
         # metal minus slits erodes away at -3/-12.
@@ -207,6 +215,30 @@ def build():
         frame.insert_hole(db.DBox(COL, y, COL + 4.0, y + 10.0))
         flush.shapes(mim).insert(frame)
         _text(flush, tx, COL, y + 16.0, f"Slt.g_{ab} FAIL (MIM touches all sides)")
+
+    # Slits off their metal and vias in a slit: a distance check sees neither.
+    over = layout.create_cell("metalslits_overlap_viol")
+    via4, tv1, tv2 = (L_VIA4, "Via4", 0.19), (L_TOPVIA1, "TopVia1", 0.42), (L_TOPVIA2, "TopVia2", 0.9)
+    adjacent = {"M4": (via4,), "M5": (via4, tv1), "TM1": (tv1, tv2), "TM2": (tv2,)}
+    for row, (ab, l_met, l_slit, *_) in enumerate(METALS):
+        met, slit, y = layout.layer(*l_met), layout.layer(*l_slit), row * ROW
+        _box(over, slit, 0.0, y, 4.0, y + 10.0)
+        _box(over, met, -5.0, y - 5.0, 2.0, y + 15.0)
+        _text(over, tx, 0.0, y + 16.0, f"Slt.f_{ab} FAIL (slit half off the metal)")
+        for k in range(row + 1):        # one more per row, so that the metals differ in number
+            _box(over, slit, COL + 10.0 * k, y, COL + 10.0 * k + 4.0, y + 10.0)
+        _text(over, tx, COL, y + 16.0, f"Slt.f_{ab} FAIL (slit with no metal)")
+        for k, (l_via, via_name, size) in enumerate(adjacent[ab]):
+            via = layout.layer(*l_via)
+            for col, vx, label in ((2, 1.5, "in the slit"), (3, 3.9, "across the slit's edge")):
+                x = (col + 2 * k) * COL
+                _slit_in_plate(over, met, slit, x, y, 4.0, 10.0, 5.0)
+                _box(over, via, x + vx, y + 5.0, x + vx + size, y + 5.0 + size)
+                _text(over, tx, x, y + 16.0, f"Slt.h FAIL ({ab}, {via_name} {label})")
+        if ab == "TM1":
+            _slit_in_plate(over, met, slit, 6 * COL, y, 4.0, 10.0, 5.0)
+            _box(over, layout.layer(*L_TOPVIA2), 6 * COL + 4.5, y + 5.0, 6 * COL + 5.4, y + 5.9)
+            _text(over, tx, 6 * COL, y + 16.0, "Slt.h3 FAIL (TopVia2 sep=0.5)")
 
     return layout
 

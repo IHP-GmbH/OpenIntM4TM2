@@ -81,7 +81,8 @@ M4, M5, VIA4, MIM, TM1, TM2 = (50, 0), (67, 0), (66, 0), (36, 0), (126, 0), (134
 M5_SLIT, TM1_SLIT, SEAL = (67, 24), (126, 24), (39, 0)
 PASSIV, PILLAR, SBUMP = (9, 0), (9, 35), (9, 36)
 DF_PILLAR, DF_SBUMP, DFPAD, RECOG = (41, 35), (41, 36), (41, 0), (99, 0)
-TOPVIA1, TOPVIA2, LBE = (125, 0), (133, 0), (157, 0)
+TOPVIA1, TOPVIA2, LBE, VMIM = (125, 0), (133, 0), (157, 0), (129, 0)
+M4_SLIT, TM2_SLIT = (50, 24), (134, 24)
 
 # The structures at a known distance inside the window: rule -> thinnest um.
 KNOWN = {"M4.a": 0.22, "M5.a": 0.22, "M5.b": 0.24, "V4.c": 0.02, "MIM.c": 0.7, "MIM.e": 0.7,
@@ -489,7 +490,9 @@ def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     """A Passiv opening, a pillar opening, a solder-bump opening and a MIM with no metal
     under them, a TopVia1 and a TopVia2 with no metal, a Metal5 and a TopMetal1 slit
     inside a MIM, and a pad opening and an LBE on EdgeSeal: the deck flags each
-    whatever the distance, so every tapped rule reads flagged, first."""
+    whatever the distance, so every tapped rule reads flagged, first. So does every rule
+    that outputs its overlap apart: a slit with no metal and a via in it, a Vmim with no
+    MIM, a pillar and a solder-bump opening on EdgeSeal, and a pad in an LBE."""
     layout, box = _top()
     box(PASSIV, 100, 100, 110, 110)                       # Pas.c: no TopMetal2
     box(PILLAR, 200, 100, 235, 135)                       # Padc.c: no TopMetal2
@@ -509,12 +512,55 @@ def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     box(TOPVIA1, 100, 300, 100.42, 300.42)                # TV1.c, TV1.d: no metal
     box(TOPVIA2, 200, 300, 200.9, 300.9)                  # TV2.c, TV2.d: no metal
     box(LBE, 300, 595, 500, 795)                          # LBE.d: on EdgeSeal
+    box(DFPAD, 350, 650, 380, 680)                        # LBE.e.dfPad, LBE.e.Passiv
+    box(PASSIV, 420, 650, 450, 680)
+    for k, (slit, via) in enumerate(((M4_SLIT, VIA4), (M5_SLIT, VIA4), (TM1_SLIT, TOPVIA1),
+                                     (TM2_SLIT, TOPVIA2))):
+        box(slit, 100 + 40 * k, 400, 104 + 40 * k, 410)   # Slt.f: no metal
+        box(via, 101.5 + 40 * k, 405, 102.4 + 40 * k, 405.9)          # Slt.h: in the slit
+    box(VMIM, 300, 400, 300.42, 400.42)                   # MIM.d: no MIM
+    box(PILLAR, 200, 780, 235, 815)                       # Padc.d: on EdgeSeal
+    box(DF_PILLAR, 200, 780, 235, 815)
+    box(SBUMP, 600, -20, 660, 40)                         # Padb.d: on EdgeSeal
+    box(DF_SBUMP, 600, -20, 660, 40)
     gds = tmp_path / "outright.gds"
     layout.write(str(gds))
     record = dm.measure(gds, tmp_path / "out", env=clean_env)
     rows = {row["rule"]: row for row in record["rules"]}
-    assert {name for name, row in rows.items() if row["flagged_shapes"]} == TAPPED
-    assert {row["rule"] for row in record["rules"][:len(TAPPED)]} == TAPPED
+    flagged = TAPPED | dm.OVERLAPS
+    assert {name for name, row in rows.items() if row["flagged_shapes"]} == flagged
+    assert {row["rule"] for row in record["rules"][:len(flagged)]} == flagged
     text = (tmp_path / "out" / "margins.txt").read_text()
-    for name in TAPPED:
+    for name in flagged:
         assert re.search(rf"^{re.escape(name)} +[\d.]+ +\S+ +flagged ", text, re.M), text
+
+
+@pytest.mark.live_tool
+def test_a_rule_that_only_outputs_polygons_stops_the_list(tmp_path, clean_env):
+    """Slt.f without the output of its edge pairs: its distances are no longer measured,
+    though the polygons of the same rule still reach the hook."""
+    drc_dir = tmp_path / "drc_source"
+    shutil.copytree(DRC_DIR, drc_dir, ignore=shutil.ignore_patterns("testing"))
+    deck = drc_dir / "rule_decks" / SLITS
+    text = deck.read_text()
+    assert text.count("slt_f_l.output(") == 1
+    deck.write_text(text.replace("slt_f_l.output(", "slt_np.not(slt_met).output("))
+    layout, box = _top()
+    box(M4_SLIT, 100, 400, 104, 410)
+    gds = tmp_path / "slit.gds"
+    layout.write(str(gds))
+    with pytest.raises(RuntimeError, match=r"no longer measures: Slt\.f_M4, Slt\.f_M5, "
+                                           r"Slt\.f_TM1, Slt\.f_TM2$"):
+        dm.measure(gds, tmp_path / "out", drc_dir=drc_dir, env=clean_env)
+
+
+@pytest.mark.live_tool
+def test_an_overlap_output_the_tool_does_not_list_stops_it_both_ways(tmp_path, clean_env, monkeypatch):
+    """A rule that outputs polygons but is not in OVERLAPS, and one in it that does not."""
+    layout, box = _top()
+    box(M4_SLIT, 100, 400, 104, 410)
+    gds = tmp_path / "slit.gds"
+    layout.write(str(gds))
+    monkeypatch.setattr(dm, "OVERLAPS", dm.OVERLAPS - {"Slt.h4"} | {"M4.b"})
+    with pytest.raises(RuntimeError, match=r"not in both: M4\.b, Slt\.h4$"):
+        dm.measure(gds, tmp_path / "out", env=clean_env)
