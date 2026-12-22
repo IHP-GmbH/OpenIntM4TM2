@@ -67,10 +67,12 @@ def test_the_smallest_cmim_plate_is_the_deck_rule():
 VARIANTS = json.loads((PDK_ROOT / "libs.tech" / "adk" / "technology.json").read_text(
     encoding="utf-8"))["routing"]["variants"]
 
-# Descriptor field -> the deck's rule, for each layer. The Via4 enclosures are
-# in a test of their own below.
+# Descriptor field -> the deck's rule, for each layer. The router draws a square
+# landing, so the Via4 enclosures are the endcap value (V4.c1, M5.c1): the side
+# value Vn_c is enough on two opposite sides only.
 VIA_RULES = {
-    "Via4": {"min_cut_width_um": "Vn_a", "min_cut_spacing_um": "Vn_b"},
+    "Via4": {"min_cut_width_um": "Vn_a", "min_cut_spacing_um": "Vn_b",
+             "enclosure_bottom_um": "Vn_c1", "enclosure_top_um": "Vn_c1"},
     "TopVia1": {"min_cut_width_um": "TV1_a", "min_cut_spacing_um": "TV1_b",
                 "enclosure_bottom_um": "TV1_c", "enclosure_top_um": "TV1_d"},
     "TopVia2": {"min_cut_width_um": "TV2_a", "min_cut_spacing_um": "TV2_b",
@@ -118,15 +120,11 @@ def test_a_descriptor_states_the_wide_topmetal2_space(variant):
         DECK["TM2_bR_w"], DECK["TM2_bR"], DECK["TM2_bR_cr"])
 
 
-@pytest.mark.parametrize("field", ["enclosure_bottom_um", "enclosure_top_um"])
+@pytest.mark.parametrize("layer", ["Metal4", "Metal5"])
 @pytest.mark.parametrize("variant", sorted(VARIANTS))
-def test_the_via4_enclosure_is_still_the_side_value(variant, field):
-    """A known defect, held at its present value.
-
-    The router draws a square landing, so its enclosure holds on all four
-    sides and has to be the endcap value Vn_c1 (V4.c1, M5.c1). The descriptors
-    give the side value Vn_c, and their notes say the deck does not use Vn_c1.
-    The fix corrects both, adds the two fields to VIA_RULES with Vn_c1, and
-    deletes this test.
-    """
-    assert _layers(variant, "vias")["Via4"][field] == DECK["Vn_c"]
+def test_a_via4_landing_keeps_the_space_to_a_wire_on_the_next_track(variant, layer):
+    metal, via = _layers(variant, "routing_layers")[layer], _layers(variant, "vias")["Via4"]
+    side = {"Metal4": "enclosure_bottom_um", "Metal5": "enclosure_top_um"}[layer]
+    landing = via["min_cut_width_um"] + 2 * via[side]
+    least = landing / 2 + metal["min_spacing_um"] + metal["min_width_um"] / 2
+    assert metal["pitch_um"] >= round(least, 6)
