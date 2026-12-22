@@ -57,9 +57,17 @@ if BEOL
   # Rule LBE.d: Min. LBE space to inner edge of EdgeSeal is 150.00µm
   logger.info('Executing rule LBE.d')
   lbe_d_value = fetch_rule(drc_rules, 'LBE_d')
-  lbed_l1 = lbe_in_seal.sep(edgeseal_drw, lbe_d_value.um, euclidian)
-  lbed_l1.output('LBE.d', "9.1. LBE.d: Min. LBE space to inner edge of EdgeSeal: #{lbe_d_value} µm")
+  # An LBE that overlaps or crosses the ring is not inside its hole, so the
+  # separation does not see it. It is reported whole.
+  # The 1 dbu keeps the marker of an LBE that touches the ring: at distance zero the
+  # polygon has no area and is dropped.
+  lbed_l1 = lbe_in_seal.sep(edgeseal_drw, lbe_d_value.um, euclidian).polygons(1.dbu)
+  lbed_l2 = lbe_drw.overlapping(edgeseal_drw)
+  lbed_l = lbed_l1.join(lbed_l2)
+  lbed_l.output('LBE.d', "9.1. LBE.d: Min. LBE space to inner edge of EdgeSeal: #{lbe_d_value} µm")
   lbed_l1.forget
+  lbed_l2.forget
+  lbed_l.forget
 
   # Rule LBE.h: No LBE ring allowed.
   logger.info('Executing rule LBE.h')

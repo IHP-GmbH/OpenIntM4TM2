@@ -32,8 +32,8 @@ the main deck. The original deck is not touched. Most rules are measured at thei
 The few whose deck output is polygons (TAPS below) are measured on the deck's own lines,
 found from the line that outputs the rule: the edge pairs of the check are recorded
 before its .polygons, and the shapes of the branch the deck joins to it, which it flags
-whatever the distance (an opening or a MIM not wholly on its metal, a slit over a MIM, a pad opening on
-EdgeSeal),
+whatever the distance (an opening, a MIM or a TopVia1 or TopVia2 cut not wholly on its
+metal, a slit over a MIM, a pad opening or an LBE on EdgeSeal),
 are counted as the rule's flagged shapes. The copy fails unless each of those lines is
 found exactly once and in that shape. The hook keeps only the thinnest pair of each
 table rule and drops every output, since a raised key can also move the derived geometry
@@ -73,16 +73,22 @@ FORMAT = 1
 # The rules whose deck output is polygons, by name as the deck writes it (Ruby, so the
 # slit loop's name interpolates), and their deck file. The deck's lines for each are a
 # contract: "<join>.output('<name>', ...)", "<join> = <check>.join(<branch>)" with a
-# variable on each side, and "<check> = <expr>.polygons", each a line of its own, the
-# last two with no '#' (no comment, no interpolation). In the copy the check records
+# variable on each side, and "<check> = <expr>.polygons" or ".polygons(1.dbu)", which
+# keeps a pair at distance zero, each a line of its own, the last two with no '#' (no
+# comment, no interpolation). In the copy the check records
 # the edge pairs of <expr> and the join counts the shapes of <branch>.
 TAPS = {
+    "TV1.c": "5_21_topvia1.drc",
+    "TV1.d": "5_21_topvia1.drc",
+    "TV2.c": "5_24_topvia2.drc",
+    "TV2.d": "5_24_topvia2.drc",
     "Pas.c": "5_27_passiv.drc",
     "Padc.c": "6_9_copperpillar.drc",
     "Padb.c": "6_9_solderbump.drc",
     "Pad.d": "6_9_pad.drc",
     "MIM.c": "6_11_mim.drc",
     "Slt.g_#{slt_abbrev}": "7_3_metalslits.drc",
+    "LBE.d": "9_1_lbe.drc",
 }
 
 # Put at the top of the copy's main deck. A table rule's edge pairs are scanned for
@@ -207,7 +213,7 @@ def _tap(text, name, deck):
     output = line(rf"^[ \t]*(?P<join>\w+)\.output\([ \t]*{quoted}", f"<join>.output('{name}'")
     join = line(rf"^[ \t]*{output['join']} = (?P<check>\w+)\.join\((?P<branch>\w+)\)[ \t]*$",
                 f"{output['join']} = <check>.join(<branch>)", " with no '#'")
-    check = line(rf"^[ \t]*{join['check']} = [^#\n]+(?P<polygons>\.polygons)[ \t]*$",
+    check = line(rf"^[ \t]*{join['check']} = [^#\n]+(?P<polygons>\.polygons(?:\(1\.dbu\))?)[ \t]*$",
                  f"{join['check']} = <expr>.polygons", " with no '#'")
     # Inserted from the end of the text back, so neither moves the other's offset.
     for at, tap in sorted([(join.end("branch"), f'.margin_branch("{name}")'),
