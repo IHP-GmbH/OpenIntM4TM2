@@ -18,16 +18,15 @@
 """The 'inductor2' and 'inductor3' PCells draw on the 5 nm grid, on the
 interposer layers only, with their terminals, and label the diameter they draw.
 
-The cells raise a d below the minimum for the chosen w, s and nr_r to that
-minimum. The cases below include raised cells and an s off the 10 nm step,
-the two ways the octagon's vertices could fall between grid points, since the
-cell draws d/2 and s/2 on each side of its axis.
+A size inductor_limits refuses draws nothing and prints the reason. The cases
+that are drawn include the sizes where the drawing is tightest: the smallest d,
+an s wide enough that the leads set it, and a w that only just holds a row of
+TopVia2 cuts. All but the subE case are put through the default DRC decks.
 
-One headless klayout batch draws every case and writes one GDS each, plus the
-minimum diameter the cell computes for each case, read from the library.
+One headless klayout batch draws every case and writes one GDS each.
 """
 
-import json
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -37,6 +36,7 @@ from pathlib import Path
 import pytest
 
 import klayout.db as kdb
+import klayout.rdb as rdb
 
 REPO_KLAYOUT = Path(__file__).resolve().parents[1]
 PYTHON_DIR = REPO_KLAYOUT / "python"
@@ -58,18 +58,39 @@ NOFILL = {(50, 23), (67, 23), (126, 23), (134, 23)}
 ONE_TURN_LAYERS = {TM2, TM2_PIN, IND, IND_PIN, IND_TEXT, NORCX, TEXT} | NOFILL
 DEFAULT_LAYERS = ONE_TURN_LAYERS | {TM1, TM1_PIN, TV2}
 
-# (name, cell, params, raised): raised says d is below the minimum.
+# (name, cell, params)
 CASES = [
-    ("ind2_default", "inductor2", {}, False),
-    ("ind3_default", "inductor3", {}, False),
-    ("ind2_raised", "inductor2", {"w": "2u", "s": "3u", "d": "50u", "nr_r": 3}, True),
-    ("ind3_raised", "inductor3", {"w": "5u", "s": "3u", "d": "50u", "nr_r": 2}, True),
-    ("ind2_s_off_step", "inductor2", {"w": "2u", "s": "2.105u", "d": "10u", "nr_r": 2}, True),
-    ("ind2_subE", "inductor2", {"subE": True}, False),
+    ("ind2_default", "inductor2", {}),
+    ("ind3_default", "inductor3", {}),
+    ("ind2_three_turns", "inductor2", {"w": "2u", "s": "3u", "d": "53.84u", "nr_r": 3}),
+    ("ind2_subE", "inductor2", {"subE": True}),
+    # One turn, wide opening: an outline that ran past the flat left sharp tips.
+    ("ind2_wide_opening", "inductor2", {"w": "2u", "s": "10u", "d": "33.83u"}),
+    # 3.88 um is 0.02 more than two cuts in a row need: one is drawn.
+    ("ind2_tight_cuts", "inductor2", {"w": "3.88u", "s": "2.1u", "d": "70.11u", "nr_r": 3}),
+    ("ind3_wide_space", "inductor3", {"w": "2u", "s": "21.93u", "d": "116.35u"}),
+    ("ind2_widest", "inductor2", {"w": "29.99u", "s": "5u", "d": "200u"}),
 ]
 
+# (name, cell, w, s, d, nr_r): a sample of the checks of inductor_limits
+REFUSED = [
+    ("off_step", "inductor2", 2, 2.105, 50, 2),
+    ("odd_turns", "inductor3", 2, 2.1, 100, 3),
+    ("too_wide", "inductor2", 30, 5, 200, 1),
+    ("small_d", "inductor3", 5, 3, 50, 2),
+]
+
+
+def _limits():
+    spec = importlib.util.spec_from_file_location(
+        "inductor_limits_by_path", PYTHON_DIR / "intm4tm2_pycell_lib" / "ihp" / "inductor_limits.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 BATCH = textwrap.dedent("""\
-    import json
+    import inspect
     import sys
     import pya
 
@@ -83,28 +104,19 @@ BATCH = textwrap.dedent("""\
     sys.path.insert(0, {api_dir!r})
 
     import intm4tm2_pycell_lib  # registers the 'IntM4TM2' library
-    from intm4tm2_pycell_lib.ihp.utility_functions import inductor_minD, GridFix, Numeric
+    print('library file:', inspect.getfile(intm4tm2_pycell_lib))
 
-    minimum = {{}}
-    for name, cellname, params, _ in {cases!r}:
+    for name, cellname, params in {cases!r}:
         layout = pya.Layout()
         layout.dbu = 0.001
         layout.technology_name = 'intm4tm2'
         cell = layout.create_cell(cellname, 'IntM4TM2', params)
         assert cell is not None, 'create_cell returned None for ' + name
-        drawn = dict(cell.pcell_parameters_by_name())
-        # w and s as the cell snaps them before it computes its minimum
-        w = GridFix(Numeric(drawn['w']) * 5e5) * 2
-        s = GridFix(Numeric(drawn['s']) * 5e5) * 2
-        minimum[name] = inductor_minD(w, s, int(drawn['nr_r']), 0.01)
         top = layout.create_cell('TOP')
         top.insert(pya.DCellInstArray(cell.cell_index(), pya.DTrans()))
         opts = pya.SaveLayoutOptions()
         opts.write_context_info = False
         layout.write({out_dir!r} + '/' + name + '.gds', opts)
-
-    with open({out_dir!r} + '/minimum.json', 'w') as f:
-        json.dump(minimum, f)
 """)
 
 
@@ -118,7 +130,9 @@ def drawn(tmp_path_factory):
         lyt_path=str(REPO_KLAYOUT / "tech" / "intm4tm2.lyt"),
         python_dir=str(PYTHON_DIR),
         api_dir=str(PYTHON_DIR / "pycell4klayout-api" / "source" / "python"),
-        cases=CASES,
+        cases=CASES + [
+            (name, cell, {"w": f"{w}u", "s": f"{s}u", "d": f"{d}u", "nr_r": turns})
+            for name, cell, w, s, d, turns in REFUSED],
         out_dir=str(out_dir)))
     home = out_dir / "klayout_home"
     home.mkdir()
@@ -129,13 +143,14 @@ def drawn(tmp_path_factory):
     result = subprocess.run([KLAYOUT_BIN, "-zz", "-rx", "-r", str(script)],
                             capture_output=True, text=True, env=env, timeout=300)
     assert result.returncode == 0, f"inductor batch failed:\n{result.stdout}\n{result.stderr}"
-    minimum = json.loads((out_dir / "minimum.json").read_text())
+    expected = str(PYTHON_DIR / "intm4tm2_pycell_lib" / "__init__.py")
+    assert f"library file: {expected}" in result.stdout, result.stdout
     layouts = {}
-    for name, *_ in CASES:
+    for name, *_ in CASES + REFUSED:
         layout = kdb.Layout()
         layout.read(str(out_dir / f"{name}.gds"))
         layouts[name] = layout
-    return layouts, minimum
+    return layouts, result.stdout + result.stderr, env
 
 
 def _layers(layout):
@@ -183,7 +198,7 @@ def test_default_cells_draw_the_default_layer_sets(drawn):
 
 
 def test_crossings_on_TopMetal1_through_TopVia2(drawn):
-    assert {TM1, TM1_PIN, TV2} <= _layers(drawn[0]["ind2_raised"])
+    assert {TM1, TM1_PIN, TV2} <= _layers(drawn[0]["ind2_three_turns"])
 
 
 def test_subE_adds_LBE(drawn):
@@ -196,14 +211,49 @@ def test_terminals(drawn, name, cell):
     assert set(_texts(drawn[0][name], IND_TEXT)) == expected
 
 
-@pytest.mark.parametrize("name,params,raised", [(c[0], c[2], c[3]) for c in CASES])
-def test_label_states_the_drawn_diameter(drawn, name, params, raised):
-    layouts, minimum = drawn
-    labels = [t for t in _texts(layouts[name], TEXT) if "diameter=" in t]
+@pytest.mark.parametrize("name,params", [(c[0], c[2]) for c in CASES if "d" in c[2]])
+def test_label_states_the_diameter(drawn, name, params):
+    labels = [t for t in _texts(drawn[0][name], TEXT) if "diameter=" in t]
     assert len(labels) == 1, f"{name}: {labels}"
-    stated = float(labels[0].split("diameter=")[1].split()[0])
-    if raised:
-        assert float(params["d"].rstrip("u")) < minimum[name]
-        assert stated == pytest.approx(minimum[name], abs=1e-9)
-    else:
-        assert stated >= minimum[name]
+    assert float(labels[0].split("diameter=")[1].split()[0]) == float(params["d"].rstrip("u"))
+
+
+@pytest.mark.parametrize("name,cell,w,s,d,turns", REFUSED, ids=[c[0] for c in REFUSED])
+def test_a_refused_size_draws_nothing_and_says_why(drawn, name, cell, w, s, d, turns):
+    layouts, output, _ = drawn
+    assert not _layers(layouts[name])
+    message = _limits().inductor_refusal(cell, w, s, d, turns)
+    assert message and message in output, output
+
+
+def test_drawn_cells_are_drc_clean(drawn, tmp_path):
+    """Every drawn case, placed apart in one layout, under the default decks.
+    The subE case is left out: its LBE is a known gap (see the README)."""
+    layouts, _, env = drawn
+    layout = kdb.Layout()
+    layout.dbu = 0.001
+    top = layout.create_cell("TOP")
+    x = 0
+    for name, _, params in CASES:
+        if params.get("subE"):
+            continue
+        cell = layout.create_cell(name)
+        cell.copy_tree(layouts[name].top_cell())
+        x += 500
+        top.insert(kdb.DCellInstArray(cell.cell_index(), kdb.DTrans(kdb.DVector(x, 0))))
+    gds, report = tmp_path / "inductors.gds", tmp_path / "inductors.lyrdb"
+    layout.write(str(gds))
+    result = subprocess.run(
+        [KLAYOUT_BIN, "-b", "-r", str(REPO_KLAYOUT / "tech" / "drc" / "intm4tm2.drc"),
+         "-rd", f"input={gds}", "-rd", "topcell=TOP", "-rd", f"report={report}",
+         "-rd", "run_mode=flat", "-rd", "threads=1"],
+        capture_output=True, text=True, env=env, timeout=600)
+    assert result.returncode == 0, f"DRC run failed:\n{result.stdout}\n{result.stderr}"
+    db = rdb.ReportDatabase("")
+    db.load(str(report))
+    found = {cat.name(): cat.num_items() for cat in db.each_category()}
+    # The run is only a witness if the rules that bound the cells ran.
+    for rule in ("TM2.a", "TM2.b", "TV2.c", "TV2.d", "Slt.c_TM2", "topmetal2_drw_Acute"):
+        assert rule in found, f"{rule} did not run: {sorted(found)}"
+    fired = {rule: count for rule, count in found.items() if count}
+    assert not fired, f"PCell cells fire DRC rules: {fired}"
