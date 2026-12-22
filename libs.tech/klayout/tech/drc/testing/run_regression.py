@@ -150,6 +150,8 @@ GOLDEN = {
             'copperpillar_viol':  {'Padc.a', 'Padc.b', 'Padc.c',
                                    'Padc.d', 'Padc.f'},
             'copperpillar_clean': set(),
+            'copperpillar_flush_side_viol': {'Padc.c'},
+            'copperpillar_flush_all_viol': {'Padc.c'},
         },
     },
     'density': {
@@ -225,9 +227,10 @@ GOLDEN = {
             'metaln_basic_viol': {'M4.a', 'M4.b', 'M5.a', 'M5.b'},
             'metaln_basic_limit': set(),
         },
-        # M{n}.b has two structures, a space and a notch.
+        # M{n}.b has two structures, a space and a notch. Metal5 has one line and one
+        # space more, so that the metals differ in number.
         'counts': {
-            'metaln_basic_viol': {'M4.a': 1, 'M4.b': 2, 'M5.a': 1, 'M5.b': 2},
+            'metaln_basic_viol': {'M4.a': 1, 'M4.b': 2, 'M5.a': 2, 'M5.b': 3},
         },
     },
     'metalnfiller': {
@@ -266,7 +269,11 @@ GOLDEN = {
                 'Slt.h2_M4', 'Slt.h2_M5', 'Slt.h3', 'Slt.h4',
             },
             'metalslits_clean': set(),
+            'metalslits_flush_viol': {'Slt.g_M5', 'Slt.g_TM1'},
         },
+        # One marker per touching side: a slit touched on one side (two of them on
+        # TopMetal1, so that the metals differ in number), one on all four.
+        'counts': {'metalslits_flush_viol': {'Slt.g_M5': 5, 'Slt.g_TM1': 6}},
     },
     'mim': {
         'deck': 'mim',
@@ -274,7 +281,10 @@ GOLDEN = {
             'mim_viol':  {'MIM.a', 'MIM.b', 'MIM.c', 'MIM.d', 'MIM.e',
                           'MIM.f', 'MIM.g', 'MIM.h', 'MIM.gR'},
             'mim_clean': set(),
+            'mim_flush_viol': {'MIM.c'},
         },
+        # One marker per flush side: a device flush on one side, one on all four.
+        'counts': {'mim_flush_viol': {'MIM.c': 5}},
     },
     'offgrid': {
         'deck': 'offgrid',
@@ -405,6 +415,8 @@ GOLDEN = {
             'solderbump_viol':  {'Padb.a', 'Padb.b', 'Padb.c', 'Padb.d',
                                  'Padb.f'},
             'solderbump_clean': set(),
+            'solderbump_flush_side_viol': {'Padb.c'},
+            'solderbump_flush_all_viol': {'Padb.c'},
         },
     },
     'ubm_floor': {
@@ -419,10 +431,13 @@ GOLDEN = {
         'cells': {
             'passiv_viol':  {'Pas.a', 'Pas.b', 'Pas.c'},
             'passiv_clean': set(),
+            'passiv_flush_viol': {'Pas.c'},
         },
         # Pas.b: a space and a notch. Pas.c: a short enclosure and no TopMetal2.
         'counts': {
             'passiv_viol': {'Pas.a': 1, 'Pas.b': 2, 'Pas.c': 2},
+            # One marker per flush side: an opening flush on one side, one on all four.
+            'passiv_flush_viol': {'Pas.c': 5},
         },
     },
     'topvia1': {
@@ -536,9 +551,9 @@ GOLDEN = {
         # Six V4.c1 markers, one of them the half of a cut that lands off the
         # film: a deck that dropped whole cuts touching the film would read five.
         'counts': {
-            'via4_viol': {'V4.c1': 6},
+            'via4_viol': {'V4.c1': 6, 'M5.c1': 9},
             # V4.a: one cut under the size and one over it.
-            'via4_basic_viol': {'V4.a': 2, 'V4.b': 1, 'V4.c': 1, 'V4.c2': 1},
+            'via4_basic_viol': {'V4.a': 2, 'V4.b': 1, 'V4.c': 1, 'V4.c2': 2},
         },
     },
 }

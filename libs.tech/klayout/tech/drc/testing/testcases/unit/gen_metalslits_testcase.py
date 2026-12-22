@@ -5,11 +5,12 @@ Generate the Metal Slits DRC unit testcase (`metalslits.gds`) for the interposer
 following the IHP-SG13G2 `testing/testcases/unit/` convention: one table GDS with
 intentional PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has two top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
   - metalslits_viol : one violating structure per rule ->
       {Slt.a_*, Slt.b_*, Slt.c_*, Slt.e_*, Slt.e1_*, Slt.f_*} for M4/M5/TM1/TM2,
       plus {Slt.g_M5, Slt.g_TM1, Slt.h2_M4, Slt.h2_M5, Slt.h3, Slt.h4}
   - metalslits_clean: near-limit legal counterparts -> expects {}
+  - metalslits_flush_viol: a MIM that touches the slit -> {Slt.g_M5, Slt.g_TM1}
 
 Grid layout: one row per metal (y pitch 100 um), one column per structure
 (x pitch 100 um). Structures are >= 60 um apart, far above the largest spacing
@@ -190,6 +191,22 @@ def build():
         # metal enclosing the slit by exactly 1.0 um on every side
         _box(clean, met, x9 + 29.0, y + 7.0, x9 + 34.0, y + 24.0)
         _text(clean, tx, x9, y + 32.0, f"Slt.e_{ab} PASS (slit abuts pad edge)")
+
+    # Slt.g with the MIM touching the slit: on one side, and on all four.
+    flush = layout.create_cell("metalslits_flush_viol")
+    for row, (ab, l_met, l_slit, *_) in enumerate(METALS):
+        if ab not in ("M5", "TM1"):
+            continue
+        met, slit, y = layout.layer(*l_met), layout.layer(*l_slit), row * ROW
+        for x in ((0.0, 2 * COL) if ab == "TM1" else (0.0,)):   # the metals differ in number
+            _slit_in_plate(flush, met, slit, x, y, 4.0, 10.0, 5.0)
+            _box(flush, mim, x + 4.0, y, x + 7.0, y + 10.0)
+            _text(flush, tx, x, y + 16.0, f"Slt.g_{ab} FAIL (MIM touches one side)")
+        _slit_in_plate(flush, met, slit, COL, y, 4.0, 10.0, 5.0)
+        frame = db.DPolygon(db.DBox(COL - 3.0, y - 3.0, COL + 7.0, y + 13.0))
+        frame.insert_hole(db.DBox(COL, y, COL + 4.0, y + 10.0))
+        flush.shapes(mim).insert(frame)
+        _text(flush, tx, COL, y + 16.0, f"Slt.g_{ab} FAIL (MIM touches all sides)")
 
     return layout
 

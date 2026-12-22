@@ -72,7 +72,8 @@ if BEOL
     logger.info('Executing rule MIM.c')
     mim_c_value = fetch_rule(drc_rules, 'Mim_c')
     # enclosed(): parts of the MIM edge with < Mim_c Metal5 enclosure.
-    mim_c_l1 = mim_drw.enclosed(metal5_drw, mim_c_value.um, euclidian).polygons
+    # 1 dbu: at distance zero the polygon has no area and the marker would be dropped.
+    mim_c_l1 = mim_drw.enclosed(metal5_drw, mim_c_value.um, euclidian).polygons(1.dbu)
     # No-landing miss branch: MIM area with no Metal5 above it at all
     # (enclosed() is blind to full non-overlap).
     mim_c_l2 = mim_drw.not(metal5_drw)

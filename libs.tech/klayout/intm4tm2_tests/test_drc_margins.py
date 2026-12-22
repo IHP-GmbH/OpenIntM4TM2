@@ -33,7 +33,8 @@ them once its structure is 1 nm under the floor, so each floor in the table is t
 the deck applies. A run that sees every rule name also proves the table names every rule
 the decks emit, and a rule whose deck output is polygons but is not tapped stops it. The
 same layout without its seal ring lists the seal rules as unmeasured, and a layout with
-openings and MIMs off their metal and slits over MIMs lists every tapped rule as flagged.
+shapes off their metal or over a layer they must keep clear of lists every tapped rule
+as flagged.
 Two corners just inside a window, which the check clips to a point, read the distance
 between them, off the dbu grid.
 """

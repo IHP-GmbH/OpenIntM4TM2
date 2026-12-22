@@ -116,6 +116,13 @@ def build():
     _cover(viol, m5, ox + 3.0 - VIA / 2, 1.0, ox + 3.0 + VIA / 2, 1.0 + VIA)
     _text(viol, tx, ox, 3.3, "V4.c1 FAIL (half off the film)")
 
+    # M5.c1 FAIL alone: Metal4 is generous, so the two rules differ in number.
+    ox = 4 * STRIDE
+    _via_ll(viol, v4, ox, 0.0)
+    _cover(viol, m4, ox, 0.0, ox + VIA, VIA)
+    _cover(viol, m5, ox, 0.0, ox + VIA, VIA, VN_C)
+    _text(viol, tx, ox, VIA + 0.3, "M5.c1 FAIL (sym 0.005)")
+
     # ---- clean structures ------------------------------------------------ #
     clean = layout.create_cell("via4_clean")
     _text(clean, tx, 0.0, -1.0, "5.20 Vian - PASS")
@@ -181,8 +188,10 @@ def build():
         _cover(cell, m4, x0, y0, x1, y1)
         _cover(cell, m5, x0, y0, x1, y1)
         _text(cell, tx, ox, VIA + 0.3, f"V4.b: space {VN_B - off:.3f}")
+        # Two V4.c2 structures, so that the two rules differ in number.
         for ox, rule, short, other in ((3 * STRIDE, "V4.c", m4, m5),
-                                       (4 * STRIDE, "V4.c2", m5, m4)):
+                                       (4 * STRIDE, "V4.c2", m5, m4),
+                                       (5 * STRIDE, "V4.c2", m5, m4)):
             _via_ll(cell, v4, ox, 0.0)
             _box(cell, short, ox - MARGIN, -MARGIN, ox + VIA + VN_C - off, VIA + MARGIN)
             _cover(cell, other, ox, 0.0, ox + VIA, VIA)

@@ -154,7 +154,8 @@ if BEOL
       # Uses the raw slit layer (pad slits included), as in the source.
       if slt_g_applies
         logger.info("Executing rule Slt.g_#{slt_abbrev}")
-        slt_g_sep = slt_met_slit.sep(mim_drw, slt_g_value.um, euclidian).polygons
+        # 1 dbu: at distance zero the polygon has no area and the marker would be dropped.
+        slt_g_sep = slt_met_slit.sep(mim_drw, slt_g_value.um, euclidian).polygons(1.dbu)
         slt_g_over = slt_met_slit.and(mim_drw)
         slt_g_l = slt_g_sep.join(slt_g_over)
         slt_g_l.output("Slt.g_#{slt_abbrev}",

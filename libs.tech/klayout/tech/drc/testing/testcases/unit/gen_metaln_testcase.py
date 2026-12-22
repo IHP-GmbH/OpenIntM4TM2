@@ -26,7 +26,8 @@ The layout has these top cells, each checked as a whole by run_regression.py:
     5 nm short -> {M4.a, M4.b, M5.a, M5.b}, and at the limit -> {}. The lines are
     narrower than Mn_e_w, so the wide-line rules stay quiet.
 
-Every structure is drawn identically on BOTH Metal4 (50/0) and Metal5 (67/0); the
+Every structure is drawn identically on BOTH Metal4 (50/0) and Metal5 (67/0), and the
+metaln_basic cells hold one more line and one more space on Metal5; the
 metaln rules run per metal layer with no inter-layer interaction, so each M4.x maps to
 an identical M5.x. Structures are placed several um apart (the M{n}.f block is 12 um
 wide) so they never interact and never raise a spurious M{n}.a / M{n}.b.
@@ -50,11 +51,12 @@ L_METAL5 = (67, 0)
 L_TEXT = (63, 0)
 L_EDGESEAL = (39, 0)
 
-# Structure origins along x (um). Gaps are large enough that structures never interact
-# (the M.f block spans 12 um in x).
 MN_A = 0.20    # min. width
 MN_B = 0.21    # min. space and notch
 STEP = 0.005   # manufacturing grid
+
+# Structure origins along x (um). Gaps are large enough that structures never interact
+# (the M.f block spans 12 um in x).
 X_E = 0.0    # M{n}.e wide-line pair
 X_F = 20.0   # M{n}.f very-wide-line pair (12 um block)
 X_G = 40.0   # M{n}.g 45-degree bent strip
@@ -246,6 +248,12 @@ def build():
         _box(cell, met, 10.0, 0.0, 10.3, 2.0)
         _box(cell, met, 10.3 + gap, 0.0, 10.6 + gap, 2.0)
         _text(cell, tx, 10.0, -0.5, f"M.b: notch {gap:.3f}")
+        # Once more on Metal5 only, so that the metals differ in number.
+        _box(cell, [m5], 15.0, 0.0, 15.0 + MN_A - off, 2.0)
+        _text(cell, tx, 15.0, -0.5, f"M5.a: width {MN_A - off:.3f}")
+        _box(cell, [m5], 20.0, 0.0, 20.3, 2.0)
+        _box(cell, [m5], 20.3 + gap, 0.0, 20.6 + gap, 2.0)
+        _text(cell, tx, 20.0, -0.5, f"M5.b: space {gap:.3f}")
 
     return layout
 

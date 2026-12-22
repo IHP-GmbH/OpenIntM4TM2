@@ -5,7 +5,9 @@ Generate the Solder Bump DRC unit testcase (`solderbump.gds`) for the interposer
 following the IHP-SG13G2 `testing/testcases/unit/` convention: one table GDS with
 intentional PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has two top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
+  - solderbump_flush_side_viol, solderbump_flush_all_viol : TopMetal2 with the
+    outline of the opening, on one side or all round -> {Padb.c}
   - solderbump_viol : one violating structure per rule
                       -> expects {Padb.a, Padb.b, Padb.c, Padb.d, Padb.f}
   - solderbump_clean: near-limit legal versions -> expects {}
@@ -185,6 +187,15 @@ def build():
     tm2_cover_box(clean, tm2, cxc - PAD / 2.0, cyc - PAD / 2.0,
                   cxc + PAD / 2.0, cyc + PAD / 2.0, TM2_ENC)
     text(clean, tx, circ_left, PAD + 8.0, "Padb.b PASS (60 circle, 70 space)")
+
+    # ===== TopMetal2 with the outline of the opening: one side, or all ===== #
+    for name, side in (("solderbump_flush_side_viol", True),
+                       ("solderbump_flush_all_viol", False)):
+        cell = layout.create_cell(name)
+        draw_opening(cell, sbump + [tm2], octagon_points(0.0, 0.0, PAD, OCT_C))
+        if side:
+            strip(cell, tm2, -TM2_ENC, -TM2_ENC, PAD / 2.0, PAD + TM2_ENC)
+        text(cell, tx, 0.0, PAD + 15.0, "Padb.c FAIL (TopMetal2 flush)")
 
     return layout
 

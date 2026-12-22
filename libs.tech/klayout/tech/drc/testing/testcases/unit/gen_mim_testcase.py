@@ -5,7 +5,8 @@ Generate the MIM DRC unit testcase (`mim.gds`) for the interposer, following the
 IHP-SG13G2 `testing/testcases/unit/` convention: one table GDS with intentional
 PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has two top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
+  - mim_flush_viol : Metal5 flush with the MIM -> {MIM.c}
   - mim_viol : one violating structure per rule
                -> expects {MIM.a, MIM.b, MIM.c, MIM.d, MIM.e, MIM.f, MIM.g,
                            MIM.h, MIM.gR}
@@ -191,6 +192,15 @@ def build():
     # MIM.gR budget.
     _mim_plate(clean, ly, 60.0, 0.0, 135.0, 75.0)
     _text(clean, ly.tx, 60.0, 75.3, "MIM.g PASS (area exactly 5625)")
+
+    # ---- Metal5 flush with the MIM: on one side, and on all four ---------- #
+    flush = layout.create_cell("mim_flush_viol")
+    _mim_plate(flush, ly, 0.0, 0.0, 5.0, 5.0, m5=False)
+    _box(flush, ly.m5, -MIM_C, -MIM_C, 5.0, 5.0 + MIM_C)
+    _text(flush, ly.tx, 0.0, 6.0, "MIM.c FAIL (flush on one side)")
+    _mim_plate(flush, ly, 30.0, 0.0, 35.0, 5.0, m5=False)
+    _box(flush, ly.m5, 30.0, 0.0, 35.0, 5.0)
+    _text(flush, ly.tx, 30.0, 6.0, "MIM.c FAIL (flush on all sides)")
 
     return layout
 
