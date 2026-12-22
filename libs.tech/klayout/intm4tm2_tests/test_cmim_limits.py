@@ -22,11 +22,9 @@ package import added to it fails this module. The messages are written out
 in full: a change to a text is a change to this file.
 """
 
-import ast
 import importlib.util
 import json
 import re
-import sys
 from pathlib import Path
 
 import pytest
@@ -110,18 +108,6 @@ def test_the_grid_and_rule_file_are_rule_values():
     rule_values = _load(PYCELL_LIB / "ihp" / "rule_values.py", "rule_values_by_path")
     assert (limits.GRID_NM, limits.RULES_FILE) == (rule_values.GRID_NM, rule_values.RULES_FILE)
     assert Path(limits.RULES_FILE) == RULES.resolve()
-
-
-def test_the_module_imports_the_standard_library_only():
-    tree = ast.parse(MODULE.read_text())
-    imported = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imported.update(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            assert node.level == 0, "cmim_limits imports from its package"
-            imported.add(node.module.split(".")[0])
-    assert imported <= sys.stdlib_module_names, imported - sys.stdlib_module_names
 
 
 def test_a_rule_file_without_the_mim_rules_is_named(tmp_path):

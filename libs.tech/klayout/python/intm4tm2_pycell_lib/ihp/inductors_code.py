@@ -20,6 +20,7 @@ __version__ = '$Revision: #3 $'
 from cni.dlo import *
 from .geometry import *
 from .utility_functions import *
+from .inductor_limits import inductor_refusal
 
 import math
 
@@ -47,11 +48,6 @@ class inductors(DloGen):
             defL     = '221.5pH'
             defR     = '1.386'
             model    = 'inductor3'
-
-        grid  = techparams['grid']
-        minDf = inductor_minD(2, 2.1, defNr_t, grid)
-        minD  = str(minDf)+'u'
-        defD  = minD
 
         specs('cdf_version', CDFVersion, 'CDF Version')
         specs('Display', 'Selected', 'Display', ChoiceConstraint(['All', 'Selected']))
@@ -86,6 +82,13 @@ class inductors(DloGen):
         self.l = params['l']
         self.model = params['model']
         self.nr_r = params['nr_r']
+        # A size the DRC would reject is not drawn, and not changed either: a
+        # changed spiral would have an inductance nobody asked for.
+        refusal = inductor_refusal(self.__class__.__name__, Numeric(self.w)*1e6, Numeric(self.s)*1e6,
+                                   Numeric(self.d)*1e6, self.nr_r)
+        if refusal is not None:
+            raise ValueError(refusal)
+        self.nr_r = int(self.nr_r)
         self.blockqrc = params['blockqrc']
         self.subE = params['subE']
 
@@ -129,17 +132,12 @@ class inductors(DloGen):
         #tech_libName = self.techparams['libName']
         #grid = self.tech.getGridResolution()
 
-        nr_vias = round((w+0.06)/1.96-0.5)
+        # k cuts in a row need 1.96 k - 0.06 of width. The crossings place them up
+        # to 0.03 off the middle of the track, so a row needs 0.04 to spare.
+        nr_vias = fix((w+0.02)/1.96+self.epsilon)
 
         var = 1+sqrt(2)
         grid = 0.01
-        d_min = inductor_minD(w, s, nr_r, grid)
-        if d < d_min :
-            d = d_min
-            # No callback raises d before the cell is drawn here, so the
-            # label below must state the raised d, the one that is drawn.
-            d1 = d
-
         lat_sm = GridFix(d/(2*var))*2
         lat_big = GridFix((d+2*w)/var)
         cateta_sm = (d-lat_sm)/2
@@ -167,6 +165,10 @@ class inductors(DloGen):
         d_via_cross = GridFix(s*0.4143)+grid
         d1_via_cross = GridFix(w*0.4143)+grid
         x_via = x_cross+d_via_cross+grid
+        if nr_r == 1 :
+            # One turn has no crossing: its two halves meet at the top on the
+            # flat. Past the end of the flat the outline would fold back.
+            x_via = min(x_via, lat_sm/2)
 
         if type3 or (not oddp(nr_r)) :
             dbCreateRect(self, TM2, Box(-x_via, 30, x_via, w+30))

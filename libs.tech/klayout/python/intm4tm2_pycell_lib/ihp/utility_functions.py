@@ -394,28 +394,6 @@ def checkForYes(value):
         else :
             return value != 0
 
-#****************************************************************************************************
-# inductor_minD
-#****************************************************************************************************
-def inductor_minD(w, s, nr, grid):
-    sqrt2 = math.sqrt(2)
-    dmin = 0
-
-    if nr == 1 :
-         dmin = GridFix((s+w+w)*(1+sqrt2)/2+grid*2)*2
-    elif nr == 2 :
-         dmin = GridFix((GridFix(w/sqrt2+s/2)+GridFix(s*0.4143)+0.02+w)*2*(1+sqrt2)+0.01)
-    elif  nr > 2 :
-        dmin = GridFix(((GridFix(w/sqrt2+s/2)+GridFix(s*0.4143))*2+2*s+4*w)*(1+sqrt2))
-
-    # The cell draws d/2 on each side of its axis, so d must be a whole
-    # number of two grid steps or the octagon's vertices fall between grid
-    # points. Round up, so the minimum still holds.
-    steps = int(round(dmin*SG13_IGRID))
-    if steps % 2:
-        steps += 1
-    return steps*SG13_GRID
-
 #***********************************************************************************************************************
 # resCalc - used for rsil, rhigh, rpnd, rppd
 #***********************************************************************************************************************

@@ -58,8 +58,10 @@ from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
 from .rule_values import GRID_NM, RULES_FILE, loadRulesNm
+from .tfr_limits import tfr_refusal
 
-RULE_KEYS = ('Tfr_a', 'Tfr_a1', 'Tfr_b', 'Tfr_b1', 'Tfr_d1', 'Tfr_d2', 'Tfr_f1', 'Tfr_f2',
+# The film's width and length window is read and checked in tfr_limits.py.
+RULE_KEYS = ('Tfr_d1', 'Tfr_d2', 'Tfr_f1', 'Tfr_f2',
              'Vn_a', 'Vn_b', 'Vn_b1', 'Mn_b', 'Mn_e', 'Mn_e_w', 'Mn_e_cr',
              'Mn_f', 'Mn_f_w', 'Mn_f_cr')
 # The wide-metal thresholds are only compared against, never drawn.
@@ -85,15 +87,6 @@ def loadTfrRules():
     """Rule values the cell is drawn to, in integer nm, from the rule file the
     DRC reads."""
     return loadRulesNm(RULES_FILE, RULE_KEYS, 'tfr', DRAWN_KEYS)
-
-
-def toNm(value, name):
-    """A length parameter such as '2.5u' in integer nm; off the grid raises."""
-    um = Numeric(value) * 1e6
-    nm = int(round(um * 1000))
-    if abs(um * 1000 - nm) > 1e-3 or nm % GRID_NM:
-        raise refuse(f"{name}={um:g} um is not on the {GRID_NM} nm grid")
-    return nm
 
 
 def metal5Space(rules, height, run):
@@ -170,23 +163,17 @@ class tfr(DloGen):
 
     def setupParams(self, params):
         # process parameter values entered by user
-        self.rules = rules = loadTfrRules()
-
-        self.w = toNm(params['w'], 'w')
-        self.l = toNm(params['l'], 'l')
-        self.contactRows = int(Numeric(params['contactRows']))
+        self.rules = loadTfrRules()
 
         # TFR.a/a1 and TFR.b/b1.  Out of that window the device is no longer
         # the one the rules describe, so this is an error rather than a silent
         # clamp: clamping would label a resistance the layout does not have.
-        if not rules['Tfr_a'] <= self.w <= rules['Tfr_a1']:
-            raise refuse('w=%g um is outside the allowed range, %g to %g um'
-                         % (self.w / 1000.0, rules['Tfr_a'] / 1000.0, rules['Tfr_a1'] / 1000.0))
-        if not rules['Tfr_b'] <= self.l <= rules['Tfr_b1']:
-            raise refuse('l=%g um is outside the allowed range, %g to %g um'
-                         % (self.l / 1000.0, rules['Tfr_b'] / 1000.0, rules['Tfr_b1'] / 1000.0))
-        if self.contactRows < 1:
-            raise refuse('contactRows=%d is below 1' % self.contactRows)
+        w, l, rows = Numeric(params['w']) * 1e6, Numeric(params['l']) * 1e6, Numeric(params['contactRows'])
+        refusal = tfr_refusal(w, l, rows)
+        if refusal is not None:
+            raise ValueError(refusal)
+        self.w, self.l = int(round(w * 1000)), int(round(l * 1000))
+        self.contactRows = int(rows)
 
         techparams = self.tech.getTechParams()
         rspec, lwd = float(techparams['tfr_rspec']), float(techparams['tfr_lwd'])
