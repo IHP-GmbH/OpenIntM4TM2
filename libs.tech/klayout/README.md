@@ -359,8 +359,8 @@ rule. `python/drc_margins.py` runs a copy of the deck with each minimum-distance
 `python/drc_margins.json` widened by a window (25% of the rule value, between 50 nm and
 5 um) and lists per rule the floor, the thinnest distance inside the window, the margin
 in nm and as a share of the floor, the number of pairs inside the window, and its
-location, smallest margin first. A rule the deck flags whatever the distance (a pad or
-Passiv opening or a MIM not wholly on its metal, a slit over a MIM) reads "flagged" and
+location, smallest margin first. A rule the deck flags whatever the distance (a shape
+not wholly on its metal, or over a layer it must keep clear of) reads "flagged" and
 comes first; `flagged_shapes` in `margins.json` counts those shapes. The rules it does
 not measure (exact sizes, maxima, areas, derived geometry, shapes) are listed with the
 reason, and on a layout without a seal ring the rules measured only against it read "no

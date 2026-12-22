@@ -340,8 +340,8 @@ def format_table(record):
              f"{window['min_nm']} nm and at most {window['max_nm']} nm.",
              "A rule with nothing inside its window reads \">= W nm\". A negative margin is a",
              "violation the main DRC reports too, and so is a rule that reads \"flagged\": the",
-             "deck flags its shapes whatever the distance (an opening or a MIM not wholly on",
-             "its metal, a slit over a MIM).", ""]
+             "deck flags its shapes whatever the distance (a shape not wholly on its metal, or",
+             "over a layer it must keep clear of).", ""]
     if not record["seal_ring"]:
         lines[-1:-1] = ["The layout has no seal ring, so the rules measured against it measure "
                         "nothing."]

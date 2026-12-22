@@ -28,8 +28,11 @@ text on layer `63/0` (the rule, and PASS / FAIL or the drawn value) for readabil
 
 Some tables have a further pair, `<table>_<what>_viol` and `<table>_<what>_limit`:
 the same structures one 5 nm grid step past the value in the rule file, and exactly
-at it. The density pairs stand at the limit or 0.1 % past or inside it instead. A
+at it. The density pairs stand at the limit, or 0.1 % or less past or inside it, instead. A
 `_limit` cell can still report another, tighter rule; `GOLDEN` says which.
+
+A `_flush_viol` cell holds shapes that lie exactly on the edge of their metal, or touch
+what they must keep clear of.
 
 A table may add further top cells when one rule needs several structures to be
 told apart, and may pin exact marker counts per rule with a `counts` entry where

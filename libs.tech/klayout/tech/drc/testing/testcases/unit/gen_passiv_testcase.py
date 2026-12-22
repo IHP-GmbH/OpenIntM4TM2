@@ -5,6 +5,7 @@ Generate the Passiv DRC unit testcase (`passiv.gds`) for the interposer.
 
   - passiv_viol : each rule missed by one 5 nm grid step -> {Pas.a, Pas.b, Pas.c}
   - passiv_clean: the same structures exactly at the limit -> {}
+  - passiv_flush_viol: TopMetal2 flush with the opening -> {Pas.c}
 
 Pas.b is a space and a notch rule, so it has one structure of each. Pas.c is only
 checked inside an EdgeSeal ring, so its openings sit in one, and the others do not:
@@ -57,13 +58,18 @@ def _structures(cell, met, tx, off):
     _text(cell, tx, x, -1.0, f"Pas.b: notch {gap:.3f}")
 
 
-def _in_ring(cell, passiv, es, tm2, tx, off):
-    """Openings inside an EdgeSeal ring (100 x 60 hole, 10 wide)."""
-    x, y = 0.0, 60.0
+def _ring(cell, es, x, y):
+    """An EdgeSeal ring, 10 wide, around a 100 x 60 hole at (x, y)."""
     _box(cell, es, x - 10.0, y - 10.0, x + 110.0, y)
     _box(cell, es, x - 10.0, y + 60.0, x + 110.0, y + 70.0)
     _box(cell, es, x - 10.0, y - 10.0, x, y + 70.0)
     _box(cell, es, x + 100.0, y - 10.0, x + 110.0, y + 70.0)
+
+
+def _in_ring(cell, passiv, es, tm2, tx, off):
+    """Openings inside an EdgeSeal ring."""
+    x, y = 0.0, 60.0
+    _ring(cell, es, x, y)
     _box(cell, passiv, x + 20.0, y + 20.0, x + 30.0, y + 30.0)
     _box(cell, tm2, x + 15.0, y + 15.0, x + 30.0 + ENC - off, y + 35.0)
     _text(cell, tx, x + 20.0, y + 40.0, f"Pas.c: TopMetal2 enclosure {ENC - off:.3f}")
@@ -83,6 +89,16 @@ def build():
         cell = layout.create_cell(name)
         _structures(cell, passiv, tx, off)
         _in_ring(cell, passiv, es, tm2, tx, off)
+
+    # TopMetal2 flush with the opening: on one side, and on all four.
+    cell = layout.create_cell("passiv_flush_viol")
+    _ring(cell, es, 0.0, 0.0)
+    _box(cell, passiv, 20.0, 20.0, 30.0, 30.0)
+    _box(cell, tm2, 15.0, 15.0, 30.0, 35.0)
+    _text(cell, tx, 20.0, 40.0, "Pas.c: TopMetal2 flush on one side")
+    _box(cell, passiv, 60.0, 20.0, 70.0, 30.0)
+    _box(cell, tm2, 60.0, 20.0, 70.0, 30.0)
+    _text(cell, tx, 60.0, 40.0, "Pas.c: TopMetal2 flush on all sides")
     return layout
 
 
