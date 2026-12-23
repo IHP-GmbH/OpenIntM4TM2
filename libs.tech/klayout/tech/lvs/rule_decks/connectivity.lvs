@@ -92,8 +92,8 @@ end
 # Compare with reference schematic (if provided). The schematic is read
 # with the MIM-aware SPICE reader (see mimcap_devices.lvs) so cap_cmim
 # devices in the reference netlist map to the extracted device class.
-# Align first: it flattens circuits present on only one side (e.g. the
-# PCell subcell holding a MIM capacitor in deep mode).
+# Align first: it flattens circuits present on only one side (e.g. a
+# subcircuit of the reference, as the layout is extracted flat).
 reference_match = nil
 if $schematic
   schematic($schematic, mim_spice_reader)

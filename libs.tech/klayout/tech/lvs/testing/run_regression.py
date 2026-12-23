@@ -46,15 +46,39 @@ GOLDEN = {
         'open': False,
         'short': True,
     },
+    # The pads sit in a placed cell, with the label inside it.
+    'pad_cell': {
+        'gds': 'lvs_pad_cell.gds',
+        'schematic': 'lvs_pad_cell_reference.cir',
+        'open': False,
+        'short': False,
+        'match': True,
+    },
+    'pad_cell_open': {
+        'gds': 'lvs_pad_cell_open.gds',
+        'open': True,
+        'short': False,
+    },
+    'pad_cell_short': {
+        'gds': 'lvs_pad_cell_short.gds',
+        'open': False,
+        'short': True,
+    },
 }
 
 
-def run_lvs(lvs_deck: Path, gds_path: Path, run_dir: Path, schematic: Path = None):
+# Every fixture gives the same verdict under every run mode the deck accepts.
+RUN_MODES = ("flat", "deep")
+
+
+def run_lvs(lvs_deck: Path, gds_path: Path, run_dir: Path, run_mode: str,
+            schematic: Path = None):
     """Run the LVS deck in KLayout batch mode and return combined stdout+stderr."""
     cmd = [
         "klayout", "-b", "-r", str(lvs_deck),
         "-rd", f"input={gds_path}",
         "-rd", "top_lvl_pins=true",
+        "-rd", f"run_mode={run_mode}",
     ]
     if schematic is not None:
         cmd += ["-rd", f"schematic={schematic}"]
@@ -64,7 +88,7 @@ def run_lvs(lvs_deck: Path, gds_path: Path, run_dir: Path, schematic: Path = Non
 
 
 def run_case(case: str, spec: dict, unit_dir: Path, run_dir: Path,
-             lvs_deck: Path) -> bool:
+             lvs_deck: Path, run_mode: str) -> bool:
     gds = unit_dir / spec['gds']
     if not gds.is_file():
         print(f"  FAIL {case}: fixture not found: {gds} "
@@ -72,11 +96,17 @@ def run_case(case: str, spec: dict, unit_dir: Path, run_dir: Path,
         return False
 
     schematic = unit_dir / spec['schematic'] if spec.get('schematic') else None
-    out = run_lvs(lvs_deck, gds, run_dir, schematic=schematic)
+    out = run_lvs(lvs_deck, gds, run_dir, run_mode, schematic=schematic)
 
     problems = []
+    if "LVS check complete" not in out:
+        problems.append("the deck did not finish")
     has_open = "Connectivity OPEN" in out
     has_short = "Connectivity SHORT" in out
+    # A run that read no label is INCONCLUSIVE, not clean.
+    status = "FAIL" if spec['open'] or spec['short'] else "PASS"
+    if f" status={status} " not in out:
+        problems.append(f"no status={status} in the result line")
     if has_open != spec['open']:
         problems.append(f"open={has_open} (expected {spec['open']})")
     if has_short != spec['short']:
@@ -86,12 +116,12 @@ def run_case(case: str, spec: dict, unit_dir: Path, run_dir: Path,
             problems.append("reference netlist did not match")
 
     if problems:
-        print(f"  FAIL {case}: {', '.join(problems)}")
+        print(f"  FAIL {case} ({run_mode}): {', '.join(problems)}")
         return False
     verdict = ('open' if spec['open'] else
                'short' if spec['short'] else
                'clean+match' if spec.get('match') else 'clean')
-    print(f"  PASS {case}: {verdict}")
+    print(f"  PASS {case} ({run_mode}): {verdict}")
     return True
 
 
@@ -116,7 +146,8 @@ def main():
     print("Running LVS regression:")
     all_ok = True
     for case, spec in cases.items():
-        all_ok &= run_case(case, spec, unit_dir, run_dir, lvs_deck)
+        for run_mode in RUN_MODES:
+            all_ok &= run_case(case, spec, unit_dir, run_dir, lvs_deck, run_mode)
 
     if all_ok:
         print("\nAll LVS regression checks passed.")

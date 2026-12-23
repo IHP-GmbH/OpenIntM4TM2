@@ -155,7 +155,7 @@ to `libs.tech/klayout`; `<python>` must supply `klayout.db`.
 
 ```text
 <python> tech/drc/run_drc.py --path carrier.gds --topcell TOP --run_dir NEW_DIR --run_mode flat --mp 1 --threads 2 --density --density_sanity
-<python> tech/lvs/run_lvs.py --layout carrier.gds --topcell TOP --netlist intended_interposer.cir --run_dir NEW_DIR --run_mode deep
+<python> tech/lvs/run_lvs.py --layout carrier.gds --topcell TOP --netlist intended_interposer.cir --run_dir NEW_DIR --run_mode flat
 ```
 
 | Check | Evidence | Verdict and scope |
@@ -388,15 +388,19 @@ net (e.g. a cap without its via) fails the compare. Reference netlists may
 write the device as `C1 PLUS MINUS cap_cmim w=10u l=5u m=1` or in the
 value-first form `C1 PLUS MINUS 75f $[cap_cmim] w=10u l=5u m=1`.
 
+A label on the text layer of a metal (50/25, 67/25, 126/25, 134/25) names a net of
+the whole layout, in a placed cell too. Do not put port names of a reusable cell
+there: placed on different nets, the cell gives opens and shorts.
+
 ```bash
 python tech/lvs/run_lvs.py --layout=<your_layout.gds>                          # connectivity-only
 python tech/lvs/run_lvs.py --layout=<your_layout.gds> --netlist=<ref.spice>    # with schematic compare
 ```
 
 Other options: `--run_dir` (default: a timestamped `lvs_run_*` subdir under the
-current directory), `--topcell`, `--run_mode` (`flat` or `deep`; default
-`deep`), `--no_top_lvl_pins`, `--combine_devices` (merge parallel devices into
-one with summed `m` before compare), `--verbose`.
+current directory), `--topcell`, `--run_mode` (`flat` or `deep` are accepted, but the
+deck runs flat whatever it says), `--no_top_lvl_pins`, `--combine_devices` (merge
+parallel devices into one with summed `m` before compare), `--verbose`.
 
 ## PCell library: `python/intm4tm2_pycell_lib`
 

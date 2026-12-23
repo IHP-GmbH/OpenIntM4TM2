@@ -34,7 +34,7 @@ def defaults(kind):
     if kind == "drc":
         return dict(common, run_mode="tiling", threads=min(2, max(1, os.cpu_count() or 1)), selection="default",
                     density_sanity=True)
-    return dict(common, run_mode="deep", reference="", mode="reference",
+    return dict(common, run_mode="flat", reference="", mode="reference",
                 combine_devices=False)
 
 
