@@ -34,6 +34,7 @@ to judge, in the design flow's own tests.
 """
 
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -41,6 +42,8 @@ from pathlib import Path
 import pytest
 
 from test_bump_mirror import require_sibling
+from test_cmim_symbol import _global_attrs, _quoted_attr
+from test_device_cells import CELLS
 from test_kicad_rules import ROOT, _declared_version
 from test_layer_parity import _lyp_entries
 
@@ -74,8 +77,9 @@ def _manifest():
 
 
 def _member_paths(manifest):
-    """Each listed path key, each routing variant and the file of the test that
-    measures the occupied pairs (``file::test``)."""
+    """Each listed path key, each routing variant, the files a carrier device
+    names and the file of the test that measures the occupied pairs
+    (``file::test``)."""
     paths = {".".join(keys): manifest[keys[0]][keys[1]] for keys in PATH_KEYS}
     for name, variant in manifest["routing"]["variants"].items():
         paths[f"routing.variants.{name}.path"] = variant["path"]
@@ -85,6 +89,14 @@ def _member_paths(manifest):
     paths["occupied_pairs.measured_by"] = manifest["occupied_pairs"]["measured_by"].split("::", 1)[0]
     for name, path in _profiles(manifest).items():
         paths[f"external.wire_bond.profiles.{name}"] = path
+    for name, row in manifest["carrier_devices"].items():
+        # The schema makes these three members optional.
+        if "refusal" in row:
+            paths[f"carrier_devices.{name}.refusal.file"] = row["refusal"]["file"]
+        for value, spec in row.get("derived", {}).items():
+            paths[f"carrier_devices.{name}.derived.{value}.file"] = spec["file"]
+        if "xschem" in row:
+            paths[f"carrier_devices.{name}.xschem.symbol"] = row["xschem"]["symbol"]
     return paths
 
 
@@ -256,10 +268,11 @@ def test_the_attach_methods_are_the_interconnect_pdks_for_this_carrier():
 
 
 
-def test_the_package_is_at_the_schema_that_states_the_defaults():
-    """The defaults arrived in technology package schema 1.1, and a reader
-    reads the declared version before the members."""
-    assert _manifest()["schema_version"] == "1.1"
+def test_the_package_is_at_the_schema_its_members_need():
+    """The derived values and the Xschem symbol of a device arrived in
+    technology package schema 1.4, and a reader reads the declared version
+    before the members."""
+    assert _manifest()["schema_version"] == "1.4"
 
 
 @pytest.mark.needs_sibling_sources("interconnect_pdk")
@@ -304,3 +317,86 @@ def test_the_rules_a_profile_reads_are_in_the_files_it_names():
         assert profile["pdk_layers"] == _manifest()["layer_properties"]["lyp"], name
         rules = json.loads((ROOT / profile["pdk_rules"]).read_text(encoding="utf-8"))["rules"]
         assert sorted(set(profile["pdk"].values()) - set(rules)) == [], name
+
+
+# The cell of test_device_cells.py that draws each device of the package.
+DRAWN = {"cap_cmim": "cmim"}
+
+
+def _device_function(spec):
+    """The function a device row names, loaded from its file as a tool does."""
+    module_spec = importlib.util.spec_from_file_location("device_function", ROOT / spec["file"])
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return getattr(module, spec["function"])
+
+
+def _layer_numbers():
+    return {name.split(".", 1)[0]: layer for name, layer, _ in _lyp_entries()}
+
+
+def test_every_device_has_a_drawn_cell():
+    assert set(_manifest()["carrier_devices"]) == set(DRAWN)
+
+
+@pytest.mark.parametrize("device", DRAWN)
+def test_a_device_row_places_the_cell_the_tests_draw(device):
+    """The row's cell and its fixed arguments are those test_device_cells.py
+    draws at the size asked, and each terminal is on the metal of its pin."""
+    row, drawn = _manifest()["carrier_devices"][device], CELLS[DRAWN[device]]
+    assert row["pcell"]["library"] == _manifest()["pcells"]["library"]
+    assert row["pcell"]["cell"] == drawn["pcell"]
+    assert set(row["params"]) <= set(drawn["args"])
+    assert {name: value for name, value in drawn["args"].items() if name not in row["params"]} \
+        == row["pcell"].get("fixed", {})
+    numbers = _layer_numbers()
+    assert {name: numbers[t["layer"]] for name, t in row["terminals"].items()} \
+        == {name: pin[0] for name, (pin, _) in drawn["terminals"].items()}
+
+
+def _ranges_beside_a_refusal(devices):
+    return [f"{device}.{name}.{key}" for device, row in devices.items() if "refusal" in row
+            for name, param in row["params"].items() for key in ("min", "max") if key in param]
+
+
+def test_a_row_with_a_refusal_states_no_range():
+    """A tool checks a row's range before it calls the refusal, so a range
+    beside one hides the PDK's own message."""
+    devices = _manifest()["carrier_devices"]
+    assert _ranges_beside_a_refusal(devices) == []
+    devices["cap_cmim"]["params"]["w"]["min"] = 1.14
+    devices["cap_cmim"]["params"]["l"]["max"] = 75
+    assert _ranges_beside_a_refusal(devices) == ["cap_cmim.w.min", "cap_cmim.l.max"]
+
+
+def test_the_cmim_row_states_the_pdks_default():
+    params = _manifest()["carrier_devices"]["cap_cmim"]["params"]
+    tech = json.loads((PYCELLS.parent / "intm4tm2_tech.json").read_text(encoding="utf-8"))["techParams"]
+    assert set(params) == {"w", "l"}
+    for name, param in params.items():
+        assert f"{param['default']}u" == tech["cmim_defLW"], name
+
+
+def test_the_cmim_rows_functions_answer_in_the_rows_units():
+    """Both take w and l in um. 10 x 5 um is 50 um2 at 1.5 fF/um2 and 30 um
+    of edge at 0.04 fF/um."""
+    row = _manifest()["carrier_devices"]["cap_cmim"]
+    refusal, capacitance = _device_function(row["refusal"]), row["derived"]["capacitance"]
+    assert row["refusal"]["args"] == capacitance["args"] == ["w", "l"]
+    assert refusal(row["params"]["w"]["default"], row["params"]["l"]["default"]) is None
+    assert "w=1 um" in refusal(1, 5) and "l=1 um" in refusal(5, 1)
+    assert "MIM.g" in refusal(100, 100)
+    assert capacitance["unit"] == "F"
+    assert _device_function(capacitance)(10, 5) == pytest.approx(76.2e-15, rel=1e-6, abs=0)
+
+
+def test_the_cmim_rows_symbol_has_its_pins_and_attributes():
+    """The top plate is c0 and the bottom plate c1, the order
+    test_cmim_symbol.py holds; w and l are attributes of the template."""
+    xschem = _manifest()["carrier_devices"]["cap_cmim"]["xschem"]
+    text = (ROOT / xschem["symbol"]).read_text(encoding="utf-8")
+    assert xschem["pins"] == {"c0": "PLUS", "c1": "MINUS"}
+    assert set(re.findall(r"^B 5 .*\{name=(\w+) ", text, re.M)) == set(xschem["pins"])
+    template = _quoted_attr(_global_attrs(text), "template")
+    assert xschem["params"] == {"w": "w", "l": "l"}
+    assert set(xschem["params"]) <= {item.split("=")[0] for item in template.split()}

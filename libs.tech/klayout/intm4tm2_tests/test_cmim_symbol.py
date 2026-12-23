@@ -17,10 +17,11 @@
 ########################################################################
 """Regression for the cap_cmim xschem symbol (intm4tm2_pr).
 
-The symbol is a verbatim copy of the cap_cmim symbol from the
-IHP-Open-PDK (SG13G2 open PDK); the MIM module of the interposer stack
-keeps the same model name, parameters and pin order, so nothing needs
-to differ. Two things are pinned here:
+The symbol is the cap_cmim symbol from the IHP-Open-PDK (SG13G2 open
+PDK) without its drc attribute, which names a Tcl procedure (mim_drc)
+that this PDK does not have; the MIM module of the interposer stack
+keeps the same model name, parameters and pin order, so nothing else
+needs to differ. Two things are pinned here:
 
 1. Static contract (always on): the .sym file is parsed directly and
    the netlisting attributes are asserted -- type=capacitor, the
@@ -139,6 +140,9 @@ def test_cap_cmim_symbol_contract():
     template_tokens = dict(item.split("=", 1)
                            for item in template.split())
     assert template_tokens == EXPECTED_TEMPLATE_TOKENS
+
+    # A symbol may name only procedures this PDK ships, and it ships none.
+    assert "drc=" not in attrs
 
     # Pin boxes: layer-5 B lines define the pins; their file order is
     # the @pinlist order. c0 is the top plate lead, c1 the bottom.

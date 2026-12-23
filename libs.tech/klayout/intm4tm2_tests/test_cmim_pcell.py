@@ -25,7 +25,7 @@ things are checked here:
 1. Geometry: for a set of (w, l) cases the drawn boxes must match the
    reference formulas exactly (MIM plate, Metal5 bottom plate sized by
    Mim_c, Vmim via array from the fix()/GridFix() layout math, TopMetal1
-   top plate, TEXT labels).
+   top plate, the pins over both plates, TEXT labels).
 2. Upstream-oracle parity: when PDK_ROOT points at an IHP-Open-PDK
    checkout, the same cases are generated with the upstream PCell
    library in a second headless batch and each fabrication layer must
@@ -100,6 +100,7 @@ def _cmim_limits():
 
 FAB_LAYERS = [(36, 0), (67, 0), (126, 0), (129, 0)]
 TEXT_LAYER = (63, 0)
+PIN_LAYERS = [(67, 2), (126, 2)]     # Metal5, TopMetal1
 
 # The IHP-Open-PDK commit (dev, 2026-09-21) the parity test was last
 # verified against. The last upstream change to the cmim geometry is
@@ -305,7 +306,7 @@ def test_cmim_geometry():
             expected = _expected_geometry(w, l)
 
             assert _drawn_layers(layout, top) == set(
-                FAB_LAYERS + [TEXT_LAYER]), (
+                FAB_LAYERS + PIN_LAYERS + [TEXT_LAYER]), (
                 f"unexpected layer set for case {name}")
 
             assert _boxes_of(layout, top, 36, 0) == [expected["mim"]], (
@@ -316,6 +317,10 @@ def test_cmim_geometry():
                 expected["topmetal1"]], (
                 f"TopMetal1 top plate mismatch for case {name}")
 
+            for pin, plate in zip(PIN_LAYERS, ("metal5", "topmetal1")):
+                assert _boxes_of(layout, top, *pin) == [expected[plate]], (
+                    f"pin on {pin} is not the {plate} plate for case {name}")
+
             vias = _boxes_of(layout, top, 129, 0)
             assert len(vias) == expected["nvias"], (
                 f"via count mismatch for case {name}: "
@@ -324,11 +329,12 @@ def test_cmim_geometry():
                 f"via array mismatch for case {name}")
 
             texts = _texts_of(layout, top, *TEXT_LAYER)
-            assert len(texts) == 2 and "cmim" in texts, (
-                f"labels mismatch for case {name}: {texts}")
             cap_labels = [t for t in texts if t.startswith("c=")]
             assert len(cap_labels) == 1, (
                 f"capacitance label missing for case {name}: {texts}")
+            assert sorted(texts) == sorted(
+                cap_labels + ["cmim", "PLUS", "MINUS"]), (
+                f"labels mismatch for case {name}: {texts}")
             if name == "default":
                 assert cap_labels[0] == "c=74.6f"
 

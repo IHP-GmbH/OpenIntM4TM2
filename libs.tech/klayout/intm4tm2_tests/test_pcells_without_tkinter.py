@@ -63,6 +63,8 @@ SCRIPT = textwrap.dedent("""\
         "cmim": ("cmim", {"Calculate": "C", "w": "10u", "l": "5u"}),
         "cmim_wl": ("cmim", {"w": "10u", "l": "5u"}),
         "tfr": ("tfr", {"w": "5u", "l": "10u"}),
+        "inductor2": ("inductor2", {"w": "20u", "s": "2.1u", "d": "280.82u", "nr_r": 3}),
+        "inductor3": ("inductor3", {"w": "20u", "s": "3u", "d": "200u", "nr_r": 2}),
         "CuPillarPad": ("CuPillarPad", {}),
         "SolderBumpPad": ("SolderBumpPad", {}),
     }
@@ -108,7 +110,7 @@ def runs(tmp_path_factory):
 def test_pcells_draw_without_tkinter(runs):
     (reference, _), (out_dir, stdout) = runs
     assert "tkinter loaded: False" in stdout, stdout
-    for name in ("cmim", "tfr", "CuPillarPad", "SolderBumpPad"):
+    for name in ("cmim", "tfr", "inductor2", "inductor3", "CuPillarPad", "SolderBumpPad"):
         drawn = (out_dir / f"{name}.gds").read_bytes()
         assert drawn == (reference / f"{name}.gds").read_bytes(), (
             f"{name} drawn without tkinter differs from the reference")

@@ -1,11 +1,11 @@
 {
   "schema": "technology-package",
-  "schema_version": "1.1",
+  "schema_version": "1.4",
   "id": "intm4tm2",
   "roles": [
     "carrier"
   ],
-  "revision": "0.18.0",
+  "revision": "0.20.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -242,6 +242,60 @@
   "pcells": {
     "library": "IntM4TM2",
     "bondpad": "bondpad"
+  },
+  "carrier_devices": {
+    "cap_cmim": {
+      "pcell": {
+        "library": "IntM4TM2",
+        "cell": "cmim",
+        "fixed": {
+          "Calculate": "C"
+        }
+      },
+      "terminals": {
+        "PLUS": {
+          "layer": "TopMetal1"
+        },
+        "MINUS": {
+          "layer": "Metal5"
+        }
+      },
+      "params": {
+        "w": {
+          "unit": "um",
+          "default": 6.99
+        },
+        "l": {
+          "unit": "um",
+          "default": 6.99
+        }
+      },
+      "refusal": {
+        "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/cmim_limits.py",
+        "function": "cmim_refusal",
+        "args": ["w", "l"]
+      },
+      "dc_groups": [],
+      "derived": {
+        "capacitance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/cmim_limits.py",
+          "function": "cmim_capacitance",
+          "args": ["w", "l"],
+          "unit": "F"
+        }
+      },
+      "xschem": {
+        "symbol": "libs.tech/xschem/intm4tm2_pr/cap_cmim.sym",
+        "pins": {
+          "c0": "PLUS",
+          "c1": "MINUS"
+        },
+        "params": {
+          "w": "w",
+          "l": "l"
+        }
+      }
+    }
   },
   "kicad_template": {
     "board": "libs.tech/kicad/interposer_template.kicad_pcb",

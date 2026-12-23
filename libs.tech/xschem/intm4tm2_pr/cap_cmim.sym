@@ -24,7 +24,6 @@ model=cap_cmim
  m=1
   mm_ok=1
  spiceprefix=X"
-drc="mim_drc @name @symname @model @w @l"
 }
 V {}
 S {}
