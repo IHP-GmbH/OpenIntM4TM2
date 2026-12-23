@@ -28,7 +28,9 @@ flagged rules first (below), then the smallest margin.
 
 The copy holds intm4tm2.drc, intm4tm2_decks.rb and rule_decks/. In it the tool raises
 the table's keys in interposer_tech_default.json and puts an output hook at the top of
-the main deck. The original deck is not touched. Most rules are measured at their output.
+the main deck. The original deck is not touched. Most rules are measured at their output;
+where such a rule also outputs polygons, the overlap its distance check does not see (a
+slit or a via partly off its metal, an LBE on a pad), those count as its flagged shapes.
 The few whose deck output is polygons (TAPS below) are measured on the deck's own lines,
 found from the line that outputs the rule: the edge pairs of the check are recorded
 before its .polygons, and the shapes of the branch the deck joins to it, which it flags
@@ -90,6 +92,14 @@ TAPS = {
     "Slt.g_#{slt_abbrev}": "7_3_metalslits.drc",
     "LBE.d": "9_1_lbe.drc",
 }
+# The table rules that output polygons beside their edge pairs: the overlap the check does
+# not see, a line of its own under the same rule name. They need no tap, and a new rule of
+# this kind takes this form. Here the tool holds the deck to the list, both ways.
+OVERLAPS = frozenset({
+    "Slt.f_M4", "Slt.f_M5", "Slt.f_TM1", "Slt.f_TM2",
+    "Slt.h2_M4", "Slt.h2_M5", "Slt.h3", "Slt.h4",
+    "MIM.d", "Padc.d", "Padb.d", "LBE.e.dfPad", "LBE.e.Passiv",
+})
 
 # Put at the top of the copy's main deck. A table rule's edge pairs are scanned for
 # the thinnest one; every output is then dropped, so the copy writes no markers.
@@ -101,6 +111,7 @@ $margin_names = {}
 $margin_found = {}
 $margin_tapped = {}
 $margin_flagged = {}
+$margin_overlaps = {}
 class DRC::DRCLayer
   def output(*args)
     name = args[0].to_s
@@ -109,8 +120,15 @@ class DRC::DRCLayer
     nil
   end
 
+  # A rule may output polygons beside its edge pairs: the shapes the deck flags
+  # whatever the distance. The tool refuses one that is not in OVERLAPS, and one that
+  # outputs nothing else, which gets no entry in $margin_found.
   def margin_record(name)
     data = self.data
+    if data.is_a?(RBA::Region)
+      $margin_overlaps[name] = true
+      return margin_branch(name)
+    end
     unless data.is_a?(RBA::EdgePairs)
       raise "drc_margins: #{name} gives #{data.class.name}, not edge pairs"
     end
@@ -172,7 +190,8 @@ FINISH = """
 # drc_margins: what the hook saw.
 File.write($margin_out, JSON.generate({ 'dbu' => dbu, 'names' => $margin_names.keys,
                                         'found' => $margin_found, 'seal' => $margin_seal,
-                                        'flagged' => $margin_flagged }))
+                                        'flagged' => $margin_flagged,
+                                        'overlaps' => $margin_overlaps.keys }))
 """
 
 
@@ -301,7 +320,9 @@ def measure(layout, out_dir, topcell="TOP", threads=1, table_path=TABLE, drc_dir
             workdir=None, env=None):
     """Measure the margins of layout; write margins.json and margins.txt to out_dir and
     return the record. Raises when a table rule never reached the hook (a renamed rule,
-    a deck left out), so a rule cannot drop out of the list silently."""
+    a deck left out) or reached it with polygons only, and when the rules that output
+    polygons are not those of OVERLAPS, so a rule cannot drop out of the list, or lose
+    its overlap, silently."""
     table = load_table(table_path)
     tech_values = json.loads((Path(drc_dir) / "rule_decks" / TECH_JSON).read_text())["rules"]
     with tempfile.TemporaryDirectory(dir=workdir) as tmp:
@@ -311,12 +332,17 @@ def measure(layout, out_dir, topcell="TOP", threads=1, table_path=TABLE, drc_dir
 
     # A rule that reached its output was recorded, at the output or, since the output
     # reads the join and the join the check, on its tapped check; so every table rule
-    # past this check has its entry in seen["found"], which _rows reads directly.
+    # past this check has its entry in seen["found"], which _rows reads directly. A rule
+    # that only outputs polygons has none.
     names = set(seen["names"])
-    missing = sorted(set(table["rules"]) - names)
+    missing = sorted(set(table["rules"]) - set(seen["found"]))
     if missing:
         raise RuntimeError(f"rules of drc_margins.json the deck no longer measures: "
                            f"{', '.join(missing)}")
+    changed = sorted(OVERLAPS & set(table["rules"]) ^ set(seen["overlaps"]))
+    if changed:
+        raise RuntimeError(f"rules that output polygons beside their edge pairs in OVERLAPS "
+                           f"or in the deck, not in both: {', '.join(changed)}")
     record = {
         "format": FORMAT, "layout": Path(layout).name, "topcell": topcell,
         "seal_ring": seen["seal"],

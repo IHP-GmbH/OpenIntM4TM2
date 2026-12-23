@@ -68,6 +68,10 @@ if BEOL
   mim_g_l.forget
 
   unless PRECHECK_DRC
+    # The vias that join a MIM to TopMetal1: TopVia1, or Vmim in its place (the MIM
+    # PCell draws Vmim).
+    topvia1_or_vmim = topvia1_drw.join(vmim_drw)
+
     # Rule MIM.c: Min. Metal5 enclosure of MIM is 0.60 um
     logger.info('Executing rule MIM.c')
     mim_c_value = fetch_rule(drc_rules, 'Mim_c')
@@ -83,31 +87,51 @@ if BEOL
     mim_c_l2.forget
     mim_c_l.forget
 
-    # Rule MIM.d: Min. MIM enclosure of TopVia1 is 0.36 um
+    # Rule MIM.d: Min. MIM enclosure of TopVia1 or Vmim is 0.36 um
     logger.info('Executing rule MIM.d')
     mim_d_value = fetch_rule(drc_rules, 'Mim_d')
-    mim_d_l = topvia1_drw.enclosed(mim_drw, mim_d_value.um, euclidian)
-    mim_d_l.output('MIM.d', "6.11. MIM.d : Min. MIM enclosure of TopVia1 is #{mim_d_value} um")
+    # enclosed() does not see the part of a via that lies outside the MIM; that part is
+    # a second output of the rule. A Vmim belongs on a MIM, so one with no MIM is
+    # reported too. A TopVia1 clear of every MIM is an ordinary via.
+    mim_d_l = topvia1_or_vmim.enclosed(mim_drw, mim_d_value.um, euclidian)
+    mim_d_l.output('MIM.d', "6.11. MIM.d : Min. MIM enclosure of TopVia1 or Vmim is #{mim_d_value} um")
+    mim_d_vias = topvia1_drw.overlapping(mim_drw).join(vmim_drw)
+    mim_d_out = mim_d_vias.not(mim_drw)
+    mim_d_out.output('MIM.d', "6.11. MIM.d : Min. MIM enclosure of TopVia1 or Vmim is #{mim_d_value} um")
     mim_d_l.forget
+    mim_d_vias.forget
+    mim_d_out.forget
 
     # Rule MIM.e: Min. TopMetal1 space to MIM is 0.60 um
     # A TopMetal1 top plate drawn fully inside the MIM plate (the MIM device's
     # own plate connection) produces no separation edge pairs and is therefore
     # not flagged; only outside TopMetal1 closer than Mim_e (including
     # edge-touching, distance 0) is reported. This matches the source check.
+    # TopMetal1 over a MIM with no via there is MIM.e.NoVia, below.
     logger.info('Executing rule MIM.e')
     mim_e_value = fetch_rule(drc_rules, 'Mim_e')
     mim_e_l = topmetal1_drw.separation(mim_drw, mim_e_value.um, euclidian)
     mim_e_l.output('MIM.e', "6.11. MIM.e : Min. TopMetal1 space to MIM is #{mim_e_value} um")
     mim_e_l.forget
 
+    # Rule MIM.e.NoVia: TopMetal1 over a MIM needs a via there
+    # This is our reading of "space to MIM", not a check of the source: TopMetal1 over
+    # a MIM is its top plate or the lead of one, and either has a via to the MIM where
+    # they overlap. TopMetal1 that crosses a MIM without one keeps no space to it.
+    logger.info('Executing rule MIM.e.NoVia')
+    mim_e_over = topmetal1_drw.and(mim_drw)
+    mim_e_novia = mim_e_over.not_overlapping(topvia1_or_vmim)
+    mim_e_novia.output('MIM.e.NoVia', '6.11. MIM.e.NoVia : TopMetal1 over a MIM without a via between the two')
+    mim_e_over.forget
+    mim_e_novia.forget
+
     # Rule MIM.h: TopVia1 must be over MIM
     # Every MIM device must completely cover at least one TopVia1 or Vmim via
     # (the MIM PCell places its via array on Vmim). The source computes
     # MIM minus MIM-polygons-covering-a-via, which on merged MIM polygons is
-    # exactly not_covering.
+    # exactly not_covering. That also reports a MIM that covers a via when another
+    # one crosses its edge; MIM.d reports the crossing via itself.
     logger.info('Executing rule MIM.h')
-    topvia1_or_vmim = topvia1_drw.join(vmim_drw)
     mim_h_l = mim_drw.not_covering(topvia1_or_vmim)
     mim_h_l.output('MIM.h', '6.11. MIM.h : TopVia1 must be over MIM')
     topvia1_or_vmim.forget

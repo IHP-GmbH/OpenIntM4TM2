@@ -24,7 +24,8 @@ if BEOL
   logger.info('Starting 9.1. LBE table')
 
   # LBE derivations
-  lbe_in_seal = lbe_drw.inside(edgeseal_drw.holes)
+  lbe_seal_holes = edgeseal_drw.holes
+  lbe_in_seal = lbe_drw.inside(lbe_seal_holes)
 
   # Rule LBE.a: Min. LBE width is 100.00µm
   logger.info('Executing rule LBE.a')
@@ -57,17 +58,27 @@ if BEOL
   # Rule LBE.d: Min. LBE space to inner edge of EdgeSeal is 150.00µm
   logger.info('Executing rule LBE.d')
   lbe_d_value = fetch_rule(drc_rules, 'LBE_d')
-  # An LBE that overlaps or crosses the ring is not inside its hole, so the
-  # separation does not see it. It is reported whole.
+  # An LBE that overlaps or crosses the ring, or lies outside it, is not inside its
+  # hole, so the separation does not see it. It is reported whole, and so is one over
+  # a piece of EdgeSeal inside the hole. An EdgeSeal that does not close has no hole
+  # and no outside; there only an overlap is reported. The ring is taken to be the only
+  # outermost EdgeSeal that closes: beside an open ring, a closed one makes every LBE
+  # that is not in it an LBE outside.
   # The 1 dbu keeps the marker of an LBE that touches the ring: at distance zero the
   # polygon has no area and is dropped.
   lbed_l1 = lbe_in_seal.sep(edgeseal_drw, lbe_d_value.um, euclidian).polygons(1.dbu)
-  lbed_l2 = lbe_drw.overlapping(edgeseal_drw)
+  if lbe_seal_holes.is_empty?
+    lbed_l2 = lbe_drw.overlapping(edgeseal_drw)
+  else
+    lbed_l2 = lbe_drw.not_inside(lbe_seal_holes).join(lbe_in_seal.overlapping(edgeseal_drw))
+  end
   lbed_l = lbed_l1.join(lbed_l2)
   lbed_l.output('LBE.d', "9.1. LBE.d: Min. LBE space to inner edge of EdgeSeal: #{lbe_d_value} µm")
   lbed_l1.forget
   lbed_l2.forget
   lbed_l.forget
+  lbe_in_seal.forget
+  lbe_seal_holes.forget
 
   # Rule LBE.h: No LBE ring allowed.
   logger.info('Executing rule LBE.h')
@@ -90,19 +101,27 @@ if BEOL
   # ignore_non_axis_aligned_edges: true). Those two options have no single-call DSL equivalent, so we
   # use a plain euclidian sep. That is slightly STRICTER than the source (it also counts intersecting
   # and non-axis-aligned edge pairs the source would suppress); acceptable for a min-space check.
+  # sep() does not see an LBE that overlaps the pad; the overlap is a second output of the rule.
   logger.info('Executing rule LBE.e.dfPad')
   lbe_e_value = fetch_rule(drc_rules, 'LBE_e')
   lbe_e_df_l = lbe_drw.sep(dfpad_drw, lbe_e_value.um, euclidian)
   lbe_e_df_l.output('LBE.e.dfPad', "9.1. LBE.e.dfPad: Min. LBE space to dfpad: #{lbe_e_value} µm")
+  lbe_e_df_over = lbe_drw.and(dfpad_drw)
+  lbe_e_df_over.output('LBE.e.dfPad', "9.1. LBE.e.dfPad: Min. LBE space to dfpad: #{lbe_e_value} µm")
   lbe_e_df_l.forget
+  lbe_e_df_over.forget
 
   # Rule LBE.e.Passiv: Min. LBE space to Passiv is 50.00µm
   # DEVIATION: same as LBE.e.dfPad -- plain euclidian sep is slightly stricter than the source's
-  # consider_intersecting_edges:false / ignore_non_axis_aligned_edges:true options.
+  # consider_intersecting_edges:false / ignore_non_axis_aligned_edges:true options. The overlap is
+  # a second output here too.
   logger.info('Executing rule LBE.e.Passiv')
   lbe_e_pas_l = lbe_drw.sep(passiv_drw, lbe_e_value.um, euclidian)
   lbe_e_pas_l.output('LBE.e.Passiv', "9.1. LBE.e.Passiv: Min. LBE space to Passiv: #{lbe_e_value} µm")
+  lbe_e_pas_over = lbe_drw.and(passiv_drw)
+  lbe_e_pas_over.output('LBE.e.Passiv', "9.1. LBE.e.Passiv: Min. LBE space to Passiv: #{lbe_e_value} µm")
   lbe_e_pas_l.forget
+  lbe_e_pas_over.forget
 
   # Rule LBE.f (Min. LBE space to Activ = 30µm) is DROPPED: it requires the Activ (front-end diffusion)
   # layer, which does not exist in the interposer BEOL-only layer set. No interposer-side equivalent.

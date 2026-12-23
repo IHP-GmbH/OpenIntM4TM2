@@ -258,22 +258,25 @@ def test_generated_slits_satisfy_geometry(tmp_path):
 
 
 @pytest.mark.skipif(KLAYOUT_BIN is None, reason="klayout binary not on PATH")
-def test_slits_keep_clear_of_vias(tmp_path):
-    """Slt.h2: Metal4 slits stay at least 0.3 um from Via4."""
+@pytest.mark.parametrize("metal, via, space", [(50, 66, 300), (126, 125, 1000), (126, 133, 1000)],
+                         ids=["Slt.h2-Via4", "Slt.h3-TopVia1", "Slt.h3-TopVia2"])
+def test_slits_keep_clear_of_vias(tmp_path, metal, via, space):
+    """Slits stay at least 0.3 um from Via4 on Metal4 (Slt.h2), and 1.0 um from both
+    TopVia1 and TopVia2 on TopMetal1 (Slt.h3)."""
     design = tmp_path / "design.gds"
     ly = kdb.Layout()
     ly.dbu = DBU
     top = ly.create_cell("INTERPOSER")
     top.shapes(ly.layer(235, 0)).insert(kdb.DBox(0, 0, 200, 200))
-    top.shapes(ly.layer(50, 0)).insert(kdb.DBox(20, 20, 170, 170))
-    top.shapes(ly.layer(66, 0)).insert(kdb.DBox(90, 90, 100, 100))   # a Via4 under the plate
+    top.shapes(ly.layer(metal, 0)).insert(kdb.DBox(20, 20, 170, 170))
+    top.shapes(ly.layer(via, 0)).insert(kdb.DBox(90, 90, 100, 100))   # a via on the plate
     ly.write(str(design))
 
     slits = tmp_path / "slits.gds"
     _run_slit(design, slits, tmp_path)
 
-    via_halo = kdb.Region(kdb.Box(90000, 90000, 100000, 100000)).sized(300)   # Via4 grown by Slt.h2
-    assert _overlap_area(slits, 50, 24, via_halo) == 0, "a Metal4 slit intruded into the Via4 keep-out"
+    via_halo = kdb.Region(kdb.Box(90000, 90000, 100000, 100000)).sized(space)
+    assert _overlap_area(slits, metal, 24, via_halo) == 0, "a slit intruded into the via keep-out"
 
 
 @pytest.mark.skipif(KLAYOUT_BIN is None, reason="klayout binary not on PATH")

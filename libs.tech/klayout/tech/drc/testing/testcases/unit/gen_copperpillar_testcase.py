@@ -8,6 +8,8 @@ table GDS with intentional PASS / FAIL structures labeled by text on layer 63/0.
 The layout has these top cells, each checked as a whole by run_regression.py:
   - copperpillar_flush_side_viol, copperpillar_flush_all_viol : TopMetal2 with the
     outline of the opening, half of it or all of it -> {Padc.c}
+  - copperpillar_on_seal_viol : an opening mostly on EdgeSeal, and one inside it
+    -> {Padc.d}
   - copperpillar_viol : one structure per rule ->
         expects {Padc.a, Padc.b, Padc.c, Padc.d, Padc.f}
   - copperpillar_clean: the corresponding legal structures -> expects {}
@@ -153,6 +155,15 @@ def build():
         if half:
             _box(cell, tm2, -r - PADC_C, -r - PADC_C, 0.0, r + PADC_C)
         _text(cell, tx, 0.0, 30.0, "Padc.c FAIL (TopMetal2 flush)")
+
+    # ---- Padc.d on EdgeSeal itself ---------------------------------------- #
+    cell = layout.create_cell("copperpillar_on_seal_viol")
+    _pad(cell, tm2, passiv, dfpad, 0.0, 0.0)
+    _box(cell, es, -5.0, -60.0, 60.0, 60.0)
+    _text(cell, tx, 0.0, 30.0, "Padc.d FAIL (mostly on EdgeSeal)")
+    _pad(cell, tm2, passiv, dfpad, STRIDE, 0.0)
+    _square(cell, es, STRIDE, 0.0, 60.0)
+    _text(cell, tx, STRIDE, 30.0, "Padc.d FAIL (inside EdgeSeal)")
 
     return layout
 

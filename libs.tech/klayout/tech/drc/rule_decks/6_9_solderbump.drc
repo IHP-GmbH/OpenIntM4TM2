@@ -127,8 +127,13 @@ if BEOL
     # Kept inside the unless-PRECHECK_DRC guard as in the sg13g2 source.
     logger.info('Executing rule Padb.d')
     padb_d_value = fetch_rule(drc_rules, 'Padb_d')
+    # The separation does not see an opening that overlaps the ring; the overlap is a
+    # second output of the rule.
     padb_d_l = sbumppad.sep(edgeseal_drw, padb_d_value.um, euclidian)
     padb_d_l.output('Padb.d', "6.9. Padb.d : Min. SBumpPad space to EdgeSeal is #{padb_d_value} um")
+    padb_d_over = sbumppad.and(edgeseal_drw)
+    padb_d_over.output('Padb.d', "6.9. Padb.d : Min. SBumpPad space to EdgeSeal is #{padb_d_value} um")
     padb_d_l.forget
+    padb_d_over.forget
   end
 end

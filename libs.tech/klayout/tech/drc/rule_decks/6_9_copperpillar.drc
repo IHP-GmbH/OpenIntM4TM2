@@ -84,9 +84,14 @@ if BEOL
   # Rule Padc.d: Min. CuPillarPad space to EdgeSeal is 30 um
   logger.info('Executing rule Padc.d')
   padc_d_value = fetch_rule(drc_rules, 'Padc_d')
+  # The separation does not see an opening that overlaps the ring; the overlap is a
+  # second output of the rule.
   padc_d = cu_pillarpad.separation(edgeseal, padc_d_value.um, euclidian)
   padc_d.output('Padc.d', "6.9.2. Padc.d : Min. CuPillarPad space to EdgeSeal is #{padc_d_value} um")
+  padc_d_over = cu_pillarpad.and(edgeseal)
+  padc_d_over.output('Padc.d', "6.9.2. Padc.d : Min. CuPillarPad space to EdgeSeal is #{padc_d_value} um")
   padc_d.forget
+  padc_d_over.forget
 
   # Rule Padc.e (CuPillarPad pitch): NOT checked in this deck.
   # It is redundant with Padc.b by construction: pitch - pad_size equals the
