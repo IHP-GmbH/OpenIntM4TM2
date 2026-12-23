@@ -19,8 +19,8 @@
 
 Builds a cmim PCell layout (intm4tm2_pycell_lib) in a headless klayout
 batch, adds net labels on Metal5 (67/25) and TopMetal1 (126/25) over the
-capacitor plates (the PCell stores pins as metadata only, so the LVS
-nets are named from text labels), then drives the IntM4TM2 LVS through
+capacitor plates (the pin texts of the PCell are on 63/0, which names no
+net, so the LVS nets are named from these labels), then drives the IntM4TM2 LVS through
 tech/lvs/run_lvs.py and checks:
 
 1. Extraction: exactly one cap_cmim device whose w/l are within 1 nm of

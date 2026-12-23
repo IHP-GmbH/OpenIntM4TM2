@@ -62,6 +62,8 @@ proc CbCapCalc {calc c l w cell} {
 
 #******************************************************************************************************
 # cap callback function
+# w and l are written back with 6 decimals: Ftos gives 90 um and more in mm, where
+# 3 decimals would round the size to a whole um.
 proc CbCap {param} {
 
     global SG13_GRID
@@ -136,7 +138,7 @@ proc CbCap {param} {
                 CbMessage "w too large"
                 set w $maxW
             }
-            iPDK_setParamValue w [Ftos $w 3] $cellId
+            iPDK_setParamValue w [Ftos $w 6] $cellId
         } ;# 'w
         l {
             set l [CbRoundm $l $SG13_GRID]
@@ -148,7 +150,7 @@ proc CbCap {param} {
                 CbMessage "l too large"
                 set l $maxL
             }
-            iPDK_setParamValue l [Ftos $l 3] $cellId
+            iPDK_setParamValue l [Ftos $l 6] $cellId
         }  ;# 'l
         C {
             if {[Less $c $minC 1f]} {
@@ -177,14 +179,14 @@ proc CbCap {param} {
             if {$l!="" && $c!=""} {
                 set w [CbCapCalc w $c $l 0 $cell]
                 set w [CbRoundm $w $SG13_GRID]
-                iPDK_setParamValue w [Ftos $w 3] $cellId
+                iPDK_setParamValue w [Ftos $w 6] $cellId
             }
         } ;# "w"
         l {
             if {$w!="" && $c!=""} {
                 set l [CbCapCalc l $c 0 $w $cell]
                 set l [CbRoundm $l $SG13_GRID]
-                iPDK_setParamValue l [Ftos $l 3] $cellId
+                iPDK_setParamValue l [Ftos $l 6] $cellId
             }
         } ;# "l"
         w&l {
@@ -195,8 +197,8 @@ proc CbCap {param} {
                     set w [expr $w-$SG13_GRID*1e-6] ;# ! SG13_GRID in um
                 }
                 set l $w
-                iPDK_setParamValue w [Ftos $w 3] $cellId
-                iPDK_setParamValue l [Ftos $l 3] $cellId
+                iPDK_setParamValue w [Ftos $w 6] $cellId
+                iPDK_setParamValue l [Ftos $l 6] $cellId
             }
         }  ;# "w&l"
     }  ;# switch
@@ -253,8 +255,8 @@ proc CbCap {param} {
         } ;# caseq
 
         iPDK_setParamValue C [Ftos $c 3] $cellId
-        iPDK_setParamValue w [Ftos $w 3] $cellId
-        iPDK_setParamValue l [Ftos $l 3] $cellId
+        iPDK_setParamValue w [Ftos $w 6] $cellId
+        iPDK_setParamValue l [Ftos $l 6] $cellId
     }
 
     return $RC

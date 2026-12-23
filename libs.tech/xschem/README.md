@@ -2,7 +2,9 @@
 
 Schematic symbols for the interposer device library, ported from the
 IHP-Open-PDK (SG13G2 open PDK). Each symbol keeps its upstream Apache-2.0
-header.
+header. The upstream `drc` attribute of `cap_cmim` is left out: it calls a Tcl
+procedure this PDK does not have. The size is checked by `cmim_refusal`
+(`../klayout/python/intm4tm2_pycell_lib/ihp/cmim_limits.py`) and by the DRC.
 
 ## Contents
 

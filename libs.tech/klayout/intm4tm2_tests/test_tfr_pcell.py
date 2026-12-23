@@ -20,7 +20,7 @@
 Three things are checked:
 
 1. The PCell draws only the layers of the device (ThinFilmRes, Via4, Metal5
-   and TEXT), never Metal4, and draws the film, the cuts and the landings
+   with its pins, and TEXT), never Metal4, and draws the film, the cuts and the landings
    where the rule file puts them, for sizes that span the whole width and
    length window, including row counts capped by the Metal5 space and by the
    wide-metal spaces M5.e and M5.f at exactly their limit.
@@ -62,6 +62,7 @@ KLAYOUT_BIN = shutil.which("klayout")
 THINFILMRES = (146, 0)
 VIA4 = (66, 0)
 METAL5 = (67, 0)
+METAL5_PIN = (67, 2)
 TEXT = (63, 0)
 
 # (case name, PCell parameters, w_um, l_um, contact rows drawn). The row
@@ -219,7 +220,7 @@ def test_tfr_geometry(drawn, name, params, w, l, rows):
     layout.read(str(out_dir / f"{name}.gds"))
     top = layout.top_cell()
 
-    assert _drawn_layers(layout, top) == {THINFILMRES, VIA4, METAL5, TEXT}, name
+    assert _drawn_layers(layout, top) == {THINFILMRES, VIA4, METAL5, METAL5_PIN, TEXT}, name
     assert _boxes(layout, top, THINFILMRES) == [(0, 0, w_nm, l_nm)]
 
     cuts = _boxes(layout, top, VIA4)
@@ -239,6 +240,7 @@ def test_tfr_geometry(drawn, name, params, w, l, rows):
     # Two Metal5 landings, each covering its own cuts with TFR.f2 at the inner
     # end, and kept apart by the space their size calls for.
     plus, minus = _boxes(layout, top, METAL5)
+    assert _boxes(layout, top, METAL5_PIN) == [plus, minus]
     for land in (plus, minus):
         inside = [c for c in cuts if c[1] >= land[1] and c[3] <= land[3]]
         assert len(inside) == rows * cols
@@ -249,9 +251,10 @@ def test_tfr_geometry(drawn, name, params, w, l, rows):
     texts = sorted(t.string for t in kdb.Texts(
         top.begin_shapes_rec(layout.layer(*TEXT))))
     expected_r = tech["tfr_rspec"] * l / (w + tech["tfr_lwd"])
-    assert texts[1] == "tfr" and texts[0].startswith("r="), texts
-    assert abs(float(texts[0][2:]) - expected_r) <= 0.005 * expected_r, (
-        texts[0], expected_r)
+    value = [text for text in texts if text.startswith("r=")]
+    assert len(value) == 1 and texts == sorted(value + ["tfr", "PLUS", "MINUS"]), texts
+    assert abs(float(value[0][2:]) - expected_r) <= 0.005 * expected_r, (
+        value[0], expected_r)
 
 
 @pytest.mark.parametrize("name, params, message", REJECTED,

@@ -192,10 +192,10 @@ class tfr(DloGen):
         plus = rect(Layer('Metal5'), layout.plus)
         minus = rect(Layer('Metal5'), layout.minus)
 
-        self.addPin('PLUS', 'PLUS', plus.getBBox(), Layer('Metal5', 'pin'))
-        self.addPin('MINUS', 'MINUS', minus.getBBox(), Layer('Metal5', 'pin'))
-
         labell = min(self.l, self.w) / 10000.0
+        MkPin(self, 'PLUS', 0, plus.getBBox(), Layer('Metal5', 'pin'), True, labell)
+        MkPin(self, 'MINUS', 1, minus.getBBox(), Layer('Metal5', 'pin'), True, labell)
+
         labelpos = Point(self.w / 2000.0, self.l / 2000.0)
         dbCreateLabel(self, Layer('TEXT'), labelpos, 'r=' + self.R, 'lowerCenter', 'R90', Font.EURO_STYLE, labell)
         dbCreateLabel(self, Layer('TEXT'), labelpos, 'tfr', 'upperCenter', 'R90', Font.EURO_STYLE, labell)
