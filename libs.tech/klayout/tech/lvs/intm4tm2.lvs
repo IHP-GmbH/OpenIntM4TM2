@@ -60,12 +60,12 @@ if $target_netlist
   target_netlist($target_netlist, write_spice(true), "Extracted by KLayout LVS - IntM4TM2 interposer")
 end
 
-# Run mode
-if $run_mode == "deep"
-  deep
-else
-  flat
-end
+# The deck runs flat whatever the run mode says. In deep mode a cell without a
+# device, such as a pad cell, can become a second top circuit, and
+# netlist.top_circuit stops the run. Reading one of the two by name is no way
+# out: the label checks would miss an open or a short on a label in the other.
+flat
+logger.info("Run mode '#{$run_mode}' is accepted, the LVS deck runs flat") unless $run_mode == "flat"
 
 threads($threads)
 

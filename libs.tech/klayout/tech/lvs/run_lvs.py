@@ -433,8 +433,9 @@ if __name__ == "__main__":
         help="Name of the top cell to be used.",
     )
     parser.add_argument(
-        "--run_mode", default="deep",
-        help="Allowed KLayout mode (flat, deep) [default: deep].",
+        "--run_mode", default="flat",
+        help="flat or deep; both are accepted and the deck runs flat "
+             "[default: flat].",
     )
     parser.add_argument(
         "--no_top_lvl_pins", action="store_true",

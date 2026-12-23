@@ -60,6 +60,7 @@ CONTENT = [
     ("0.18.0", "d0bac6c2a2138001946f6d8a9205074fbe74b0d0b34beafd7dcabfab1f41271e"),
     ("0.19.0", "fde35af06c0e4cea78dcd05fe1c6d873adfdb04646b6b6a67225955665decdeb"),
     ("0.20.0", "a150b7f23c9699c08aeff747c3199227fac5a9dcfe3490ff55172138840da705"),
+    ("0.21.0", "d6e2ae10029a931432710c88c4b8d2e82f3bcc32b80873e3fecb901ff32113db"),
 ]
 
 DOCUMENTS = ("*.md", "*.rst", "*.pdf")
