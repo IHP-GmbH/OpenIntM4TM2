@@ -41,7 +41,7 @@ cmim_dev = mim.covering(cmim_top).and(cmim_btm)
 # === cap_cmim connectivity ===
 connect(cmim_btm, metal5)
 connect(cmim_top, mim_via)
-connect(mim_via, topmetal1)
+connect(mim_via, topmetal1_net)
 
 # === cap_cmim extraction ===
 logger.info('Extracting cap_cmim devices')

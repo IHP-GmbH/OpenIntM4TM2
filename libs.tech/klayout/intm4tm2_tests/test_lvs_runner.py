@@ -15,10 +15,11 @@ SPEC.loader.exec_module(runner)
 
 
 def completed(reference=False, status="PASS", labeled=2, opens=0, shorts=0,
-              match=True):
+              match=True, faulty=0):
     mode = "reference" if reference else "connectivity"
     compare = ("LVS netlists match" if match else "LVS netlists do NOT match - see report database")
     return ("Connectivity OPEN: test\n" * opens + "Connectivity SHORT: test\n" * shorts +
+            "Device ERROR: test\n" * faulty +
             (compare if reference else "No schematic provided - connectivity check only") +
             "\n" + runner.COMPLETION + "\n" +
             f"INTERPOSER_LVS_RESULT mode={mode} status={status} labeled_nets={labeled} "
@@ -32,6 +33,8 @@ def completed(reference=False, status="PASS", labeled=2, opens=0, shorts=0,
     (False, {"shorts": 1, "status": "FAIL"}, 1),
     (True, {"match": False, "status": "FAIL"}, 1),
     (True, {"opens": 1, "status": "FAIL"}, 1),
+    (False, {"faulty": 1, "status": "FAIL"}, 1),
+    (True, {"faulty": 1, "status": "FAIL"}, 1),
     (False, {"labeled": 0, "status": "INCONCLUSIVE"}, 2),
     (True, {"labeled": 0, "status": "INCONCLUSIVE"}, 2),
 ])
@@ -50,6 +53,8 @@ def test_completed_scoped_verdict(reference, options, code):
     (completed(labeled=0), False),
     (completed(opens=1), False),
     (completed(True, match=False), True),
+    (completed(faulty=1), False),
+    (completed(True, faulty=1), True),
     (completed(status="FAIL"), False),
     (completed().replace("opens=0", "opens=1"), False),
     (completed().replace("shorts=0", "shorts=1"), False),

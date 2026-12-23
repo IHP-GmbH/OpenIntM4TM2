@@ -1,0 +1,244 @@
+# Copyright 2026 IHP PDK Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#===================================================
+# ---- INDUCTOR AND THIN FILM RESISTOR EXTRACTION ---
+#===================================================
+# Finds inductor2, inductor3 and tfr by their geometry. No name is read.
+#
+# A coil is one piece of metal from LA to LB. To give its ends two nets, the
+# metal of the coil is taken out of the connectivity between the points where
+# its leads enter the marker. So the coil has to be checked here: a cut track,
+# joined turns or a wire tied to a turn would be seen by nothing else.
+#
+# A marker with pins that does not hold a whole coil, and a film that is not a
+# whole resistor, stay plain metal, count as a device error and fail the run. A
+# marker without pins is skipped: its metal is an ordinary wire.
+
+logger.info('Extracting inductor2, inductor3 and tfr devices')
+
+as_layer = ->(region) { DRC::DRCLayer.new(self, region) }
+passive_errors = 0
+report_passive = lambda do |kind, box, text|
+  passive_errors += 1
+  at = box.center
+  logger.error(format('Device ERROR: %s at (%.3f, %.3f) um: %s', kind, at.x * dbu, at.y * dbu, text))
+end
+
+# A layer that gives the shapes at a place without going through all of them
+class ShapesByPlace
+  def initialize(region)
+    @shapes = RBA::Shapes.new
+    @shapes.insert(region)
+  end
+
+  def touching(box)
+    RBA::Region.new(@shapes.each_touching(box).map(&:polygon))
+  end
+end
+
+# === Inductors ===
+
+# Reads one coil. metals, pins and labels have one entry for TopMetal1 and one
+# for TopMetal2. The metals and the vias are ShapesByPlace.
+class CoilReader
+  # The leads and their pins reach the edge of the marker, the turns stay 30 um
+  # inside it. A terminal is where a lead crosses a line 2 um inside the marker,
+  # so a wire or a via on the pin may reach into the marker.
+  RIM_UM = 2.0
+  TERMINAL_UM = 0.2
+
+  Coil = Struct.new(:name, :core, :bodies, :ends, :vias)
+
+  def initialize(metals, pins, labels, vias, vias_below, dbu)
+    @metals = metals
+    @pins = pins
+    @labels = labels
+    @vias = vias
+    @vias_below = vias_below
+    @dbu = dbu
+  end
+
+  # A Coil, or [kind, text, ...] for what is wrong with it, or nil without a pin
+  def read(marker_polygon)
+    marker = RBA::Region.new(marker_polygon)
+    rim = (RIM_UM / @dbu).round
+    core = marker.sized(-rim)
+    # Where each pin may meet the line, straight in from the edge: [metal, region]
+    reach = @pins.each_with_index.flat_map do |pins, metal|
+      pins.interacting(marker).each.map { |pin| [metal, RBA::Region.new(inward(pin.bbox, core.bbox))] }
+    end
+    return nil if reach.empty?
+
+    name = { [0, 0] => 'inductor2', [1, 1] => 'inductor2', [0, 0, 1] => 'inductor3' }[reach.map(&:first).sort]
+    unless name
+      return ['inductor', 'its pins are not those of an inductor2 (two pins on one metal) or ' \
+                          'an inductor3 (two on TopMetal1, one on TopMetal2).']
+    end
+
+    bodies, fault = whole_metal(core, reach)
+    return [name, fault] if fault
+
+    ends = terminals(core, bodies, reach)
+    if ends.nil? || !@vias_below.touching(core.bbox).interacting(bodies[0]).is_empty?
+      return [name, 'a wire or a via is connected to it at a place that is not a terminal.']
+    end
+    names = @labels.zip(bodies).flat_map { |labels, body| labels.interacting(body).each.map(&:string) }.uniq
+    unless names.empty?
+      at_terminal = 'Put the label on the wire at the terminal.'
+      return [name, *names.map { |n| "the net label \"#{n}\" is on its metal. #{at_terminal}" }]
+    end
+    terminal_boxes = ends.flat_map { |e| e.each.map(&:bbox) }
+    sizes = PassiveShapes.coil(core.bbox, bodies[0] + bodies[1], terminal_boxes, @dbu)
+    return [name, 'its turns do not have one width and one space.'] unless sizes
+
+    vias = within(@vias, core).interacting(bodies[0] + bodies[1])
+    unless CoilDrawing.new(name, sizes).same?(core.bbox, terminal_boxes[0], bodies, vias, @dbu)
+      drawn_for = sizes.map { |p, v| "#{p}=#{format('%g', v.round(3))}#{' um' if p != 'nr_r'}" }.join(', ')
+      return [name, "its metal is not what the PCell draws for the sizes measured here (#{drawn_for}). " \
+                    'Place the PCell again with the sizes you want, and do not change its metal.']
+    end
+
+    Coil.new(name, core, bodies, ends, vias)
+  end
+
+  private
+
+  def within(layer, core)
+    (layer.touching(core.bbox) & core).merged
+  end
+
+  # A pin's box, stretched as far as the line it faces.
+  def inward(pin, core)
+    left, bottom, right, top = pin.left, pin.bottom, pin.right, pin.top
+    if pin.top <= core.bottom then top = core.bottom
+    elsif pin.bottom >= core.top then bottom = core.top
+    elsif pin.right <= core.left then right = core.left
+    elsif pin.left >= core.right then left = core.right
+    end
+    RBA::Box.new(left, bottom, right, top)
+  end
+
+  # The metal joined to the first lead, for each metal, or [nil, what is wrong]
+  def whole_metal(core, reach)
+    pieces = @metals.each_with_index.flat_map { |m, metal| within(m, core).each.map { |p| [metal, p] } }
+    region = pieces.map { |_, p| RBA::Region.new(p) }
+    of_metal = [0, 1].map { |metal| pieces.each_index.select { |i| pieces[i][0] == metal } }
+    leads = reach.map { |metal, near| of_metal[metal].select { |i| !region[i].interacting(near).is_empty? } }
+
+    # Where vias join two pieces: one link for each place, so two places between
+    # the same two pieces are two links.
+    cuts = within(@vias, core)
+    links = of_metal[0].product(of_metal[1]).flat_map do |a, b|
+      [[a, b]] * (region[a] & region[b]).merged.interacting(cuts).count
+    end
+    joined = leads.first.dup
+    loop do
+      more = links.select { |a, b| joined.include?(a) != joined.include?(b) }.flatten.uniq - joined
+      break if more.empty?
+
+      joined += more
+    end
+    if leads.any? { |facing| facing.size != 1 || !joined.include?(facing[0]) }
+      return [nil, 'its metal does not connect all its terminals. A track is cut or a via is missing.']
+    end
+
+    # A whole coil is a chain: one link less than it has pieces, and no hole.
+    if links.count { |a, _| joined.include?(a) } != joined.size - 1 || joined.any? { |i| pieces[i][1].holes > 0 }
+      return [nil, 'two of its turns are joined by metal.']
+    end
+
+    [[0, 1].map { |metal| RBA::Region.new((joined & of_metal[metal]).map { |i| pieces[i][1] }) }, nil]
+  end
+
+  # The shapes just outside the line that carry the terminals, for each metal,
+  # or nil unless the coil meets the line once at each pin and nowhere else.
+  def terminals(core, bodies, reach)
+    ring = core.sized((TERMINAL_UM / @dbu).round) - core
+    ends = [0, 1].map do |metal|
+      crossings = (bodies[metal].edges & core.edges).merged.extents(1).each.map { |p| RBA::Region.new(p) }
+      met = reach.select { |m, _| m == metal }.map do |_, near|
+        crossings.each_index.select { |i| !crossings[i].interacting(near).is_empty? }
+      end
+      return nil unless met.flatten.sort == crossings.each_index.to_a
+
+      within(@metals[metal], ring).interacting(bodies[metal])
+    end
+    ends.zip([0, 1]).all? { |e, metal| e.count == reach.count { |m, _| m == metal } } ? ends : nil
+  end
+end
+
+coil_reader = CoilReader.new(
+  [topmetal1, topmetal2].map { |l| ShapesByPlace.new(l.data.merged) },
+  [topmetal1_pin, topmetal2_pin].map { |l| (l.data & ind_pin.data).merged },
+  [topmetal1_text, topmetal2_text].map(&:data),
+  ShapesByPlace.new(topvia2.data.merged),
+  ShapesByPlace.new(topvia1.data + vmim.data), # vias that reach a TopMetal1 track from below
+  dbu
+)
+coils = ind_drawing.data.merged.each.map do |marker_polygon|
+  found = coil_reader.read(marker_polygon)
+  next found if found.nil? || found.is_a?(CoilReader::Coil)
+
+  found.drop(1).each { |text| report_passive.call(found[0], marker_polygon.bbox, text) }
+  nil
+end.compact
+
+# The metal and vias left to the connectivity
+all_of = ->(list, &shapes) { as_layer.call(list.map(&shapes).reduce(RBA::Region.new, :+)) }
+topmetal1_net = topmetal1.not(all_of.call(coils) { |c| c.bodies[0] })
+topmetal2_net = topmetal2.not(all_of.call(coils) { |c| c.bodies[1] })
+topvia2_net = topvia2.not(all_of.call(coils, &:vias))
+
+%w[inductor2 inductor3].each do |name|
+  mine = coils.select { |c| c.name == name }
+  layers = {
+    'marker' => all_of.call(mine, &:core),
+    'topmetal1_ends' => all_of.call(mine) { |c| c.ends[0] },
+    'topmetal2_ends' => all_of.call(mine) { |c| c.ends[1] },
+    'metal' => all_of.call(mine) { |c| c.bodies[0] + c.bodies[1] }
+  }
+  connect(layers['topmetal1_ends'], topmetal1_net)
+  connect(layers['topmetal2_ends'], topmetal2_net)
+  extract_devices(CoilExtractor.new(name), layers)
+end
+
+# === Thin film resistor ===
+tfr_metal5 = ShapesByPlace.new(metal5.data.merged)
+tfr_via4 = ShapesByPlace.new(via4.data.merged)
+tfr_marker = RBA::Region.new
+tfr_cuts = RBA::Region.new
+thinfilmres.data.merged.each do |film|
+  region = RBA::Region.new(film)
+  cuts = tfr_via4.touching(film.bbox).interacting(region)
+  _, ends, depth = PassiveShapes.film(film.bbox, cuts.each.map(&:bbox), dbu)
+  # The Metal5 on the film: one piece for each end
+  landings = (tfr_metal5.touching(film.bbox) & region).merged.interacting(cuts)
+  landed = ends && ends.all? { |one| landings.interacting(RBA::Region.new(one)).count == 1 }
+  unless film.is_box? && landed && landings.count == 2 && cuts.outside(landings).is_empty?
+    report_passive.call('tfr', film.bbox, 'its film is not one rectangle with a Metal5 contact at each end.')
+    next
+  end
+  if depth > PassiveShapes::ONE_ROW_UM
+    report_passive.call('tfr', film.bbox, 'its contacts reach too far into the film, so the resistor is ' \
+                                          'shorter than its l. Use one row of contacts (contactRows=1).')
+    next
+  end
+
+  tfr_marker += region
+  tfr_cuts += cuts
+end
+tfr_layers = { 'marker' => as_layer.call(tfr_marker), 'cuts' => as_layer.call(tfr_cuts) }
+connect(tfr_layers['cuts'], via4)
+extract_devices(FilmExtractor.new('tfr'), tfr_layers)

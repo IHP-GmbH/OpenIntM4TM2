@@ -269,10 +269,10 @@ def test_the_attach_methods_are_the_interconnect_pdks_for_this_carrier():
 
 
 def test_the_package_is_at_the_schema_its_members_need():
-    """The derived values and the Xschem symbol of a device arrived in
-    technology package schema 1.4, and a reader reads the declared version
+    """What a calculated value says of itself, `assumed` and `backside`, arrived
+    in technology package schema 1.5, and a reader reads the declared version
     before the members."""
-    assert _manifest()["schema_version"] == "1.4"
+    assert _manifest()["schema_version"] == "1.5"
 
 
 @pytest.mark.needs_sibling_sources("interconnect_pdk")
@@ -319,8 +319,7 @@ def test_the_rules_a_profile_reads_are_in_the_files_it_names():
         assert sorted(set(profile["pdk"].values()) - set(rules)) == [], name
 
 
-# The cell of test_device_cells.py that draws each device of the package.
-DRAWN = {"cap_cmim": "cmim"}
+DEVICES = sorted(json.loads((ROOT / "libs.tech/adk/technology.json").read_text(encoding="utf-8"))["carrier_devices"])
 
 
 def _device_function(spec):
@@ -335,15 +334,12 @@ def _layer_numbers():
     return {name.split(".", 1)[0]: layer for name, layer, _ in _lyp_entries()}
 
 
-def test_every_device_has_a_drawn_cell():
-    assert set(_manifest()["carrier_devices"]) == set(DRAWN)
-
-
-@pytest.mark.parametrize("device", DRAWN)
+@pytest.mark.parametrize("device", DEVICES)
 def test_a_device_row_places_the_cell_the_tests_draw(device):
     """The row's cell and its fixed arguments are those test_device_cells.py
     draws at the size asked, and each terminal is on the metal of its pin."""
-    row, drawn = _manifest()["carrier_devices"][device], CELLS[DRAWN[device]]
+    row = _manifest()["carrier_devices"][device]
+    drawn = CELLS[row["pcell"]["cell"]]
     assert row["pcell"]["library"] == _manifest()["pcells"]["library"]
     assert row["pcell"]["cell"] == drawn["pcell"]
     assert set(row["params"]) <= set(drawn["args"])
@@ -400,3 +396,78 @@ def test_the_cmim_rows_symbol_has_its_pins_and_attributes():
     template = _quoted_attr(_global_attrs(text), "template")
     assert xschem["params"] == {"w": "w", "l": "l"}
     assert set(xschem["params"]) <= {item.split("=")[0] for item in template.split()}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_a_device_rows_symbol_carries_the_row(device):
+    """Each terminal has one pin, and each parameter an attribute that is in
+    the template and in the netlist line."""
+    row = _manifest()["carrier_devices"][device]
+    text = (ROOT / row["xschem"]["symbol"]).read_text(encoding="utf-8")
+    assert set(re.findall(r"^B 5 .*\{name=(\w+) ", text, re.M)) == set(row["xschem"]["pins"])
+    assert sorted(row["xschem"]["pins"].values()) == sorted(row["terminals"])
+    assert set(row["xschem"]["params"]) == set(row["params"])
+    attrs = _global_attrs(text)
+    template = {item.split("=")[0] for item in _quoted_attr(attrs, "template").split()}
+    for attribute in row["xschem"]["params"].values():
+        assert attribute in template and f"{attribute}=@{attribute}" in _quoted_attr(attrs, "format"), attribute
+
+
+# The cap_cmim symbol keeps the 7.0 um of SG13G2; the PCell and the row say 6.99 um.
+@pytest.mark.parametrize("device", [name for name in DEVICES if name != "cap_cmim"])
+def test_the_symbols_defaults_are_the_rows(device):
+    row = _manifest()["carrier_devices"][device]
+    text = (ROOT / row["xschem"]["symbol"]).read_text(encoding="utf-8")
+    template = dict(item.split("=", 1) for item in _quoted_attr(_global_attrs(text), "template").split())
+    scale = {"um": 1e6, "count": 1}
+    for name, attribute in row["xschem"]["params"].items():
+        param = row["params"][name]
+        assert float(template[attribute]) * scale[param["unit"]] == pytest.approx(param["default"], rel=1e-9), name
+
+
+def _refusal_of(device, **changed):
+    """What the row's refusal function answers to its defaults with some changed."""
+    row = _manifest()["carrier_devices"][device]
+    values = {name: param["default"] for name, param in row["params"].items()}
+    assert set(row["refusal"]["args"]) == set(values)
+    values.update(changed)
+    return _device_function(row["refusal"])(*(values[name] for name in row["refusal"]["args"]))
+
+
+# device, what is changed from the row's defaults, what the message has to say.
+ROW_REFUSALS = [
+    ("inductor2", {"nr_r": 2.5}, "inductor2: nr_r=2.5 is not a whole number"),
+    ("inductor2", {"w": 1.9}, "inductor2: w=1.9 um is below"),
+    ("inductor2", {"s": 2}, "inductor2: s=2 um is below"),
+    ("inductor2", {"d": 20}, "inductor2: d=20 um is below the minimum inner diameter"),
+    ("inductor3", {"nr_r": 1}, "inductor3: nr_r=1 is not an even number"),
+    ("inductor3", {"nr_r": 3}, "inductor3: nr_r=3 is not an even number"),
+    ("inductor3", {"w": 30}, "inductor3: w=30 um is too wide"),
+    ("inductor3", {"s": 2}, "inductor3: s=2 um is below"),
+    ("inductor3", {"d": 20}, "inductor3: d=20 um is below the minimum inner diameter"),
+    ("tfr", {"w": 21}, "tfr: w=21 um is outside"),
+    ("tfr", {"l": 101}, "tfr: l=101 um is outside"),
+]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_a_rows_defaults_are_not_refused(device):
+    assert _refusal_of(device) is None
+
+
+@pytest.mark.parametrize("device, changed, start", ROW_REFUSALS)
+def test_a_row_passes_its_values_to_the_refusal_in_order(device, changed, start):
+    assert _refusal_of(device, **changed).startswith(start)
+
+
+@pytest.mark.parametrize("turns", [1, 1.0, "1"])
+def test_the_inductor2_row_refuses_one_turn(turns):
+    """The cell draws one turn, with its terminals on another metal than the
+    row names (inductor2_one_turn in test_device_cells.py)."""
+    named = {t["layer"] for t in _manifest()["carrier_devices"]["inductor2"]["terminals"].values()}
+    assert named == {"TopMetal1"}
+    assert {pin[0] for pin, _ in CELLS["inductor2_one_turn"]["terminals"].values()} \
+        == {_layer_numbers()["TopMetal2"]}
+    assert _refusal_of("inductor2", nr_r=turns) == (
+        "inductor2: nr_r=1 cannot be placed on the carrier, so nothing is drawn. Use an nr_r of 2 or more. With one"
+        " turn the cell puts its terminals on TopMetal2, and this version of the PDK supports them only on TopMetal1.")

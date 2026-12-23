@@ -28,11 +28,11 @@ from pathlib import Path
 import pytest
 
 IHP = Path(__file__).resolve().parents[1] / "python" / "intm4tm2_pycell_lib" / "ihp"
-MODULES = sorted(IHP.glob("*_limits.py"))
+MODULES = sorted([*IHP.glob("*_limits.py"), *IHP.glob("*_values.py")])
 
 
 def test_every_limits_module_is_seen():
-    assert {"cmim_limits.py", "inductor_limits.py", "tfr_limits.py"} <= {m.name for m in MODULES}
+    assert {"cmim_limits.py", "inductor_limits.py", "inductor_values.py", "tfr_limits.py"} <= {m.name for m in MODULES}
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda module: module.name)

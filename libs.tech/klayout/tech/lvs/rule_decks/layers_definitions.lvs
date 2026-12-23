@@ -81,7 +81,7 @@ text = labels(63, 0)
 # LBE layer (Localized Backside Etch)
 lbe = input(157, 0)
 
-# IND layers (Inductor marker - no device extraction for interposer)
+# IND layers (inductor marker and its pins)
 ind_drawing = input(27, 0)
 ind_pin = input(27, 2)
 ind_text = labels(27, 25)

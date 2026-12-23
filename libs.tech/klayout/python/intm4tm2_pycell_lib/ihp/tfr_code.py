@@ -45,7 +45,7 @@
 #     R = tfr_rspec * l / (w + tfr_lwd)
 #
 # with tfr_rspec (sheet resistance, Ohm/sq) and tfr_lwd (width bias) from
-# intm4tm2_tech.json.  No simulation model ships with the cell yet.
+# intm4tm2_tech.json, as tfr_resistance and the ngspice model give it.
 #
 # Geometry is computed in integer nm, so every edge lands on the 5 nm grid.
 #
@@ -58,7 +58,7 @@ from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
 from .rule_values import GRID_NM, RULES_FILE, loadRulesNm
-from .tfr_limits import tfr_refusal
+from .tfr_limits import tfr_refusal, tfr_resistance
 
 # The film's width and length window is read and checked in tfr_limits.py.
 RULE_KEYS = ('Tfr_d1', 'Tfr_d2', 'Tfr_f1', 'Tfr_f2',
@@ -175,9 +175,7 @@ class tfr(DloGen):
         self.w, self.l = int(round(w * 1000)), int(round(l * 1000))
         self.contactRows = int(rows)
 
-        techparams = self.tech.getTechParams()
-        rspec, lwd = float(techparams['tfr_rspec']), float(techparams['tfr_lwd'])
-        self.R = eng_string(rspec * (self.l / 1000.0) / (self.w / 1000.0 + lwd))
+        self.R = eng_string(tfr_resistance(self.w / 1000.0, self.l / 1000.0))
 
     def genLayout(self):
         layout = plan(self.rules, self.w, self.l, self.contactRows)

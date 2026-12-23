@@ -5,9 +5,10 @@ convention: small connectivity fixtures under `testcases/unit/` exercised throug
 the interposer LVS deck (`tech/lvs/intm4tm2.lvs`), so the deck is checked by the
 same runner path as sign-off.
 
-The interposer LVS deck is connectivity-only (labeled-net extraction, open/short
-detection, optional netlist match), so the regression checks the deck's textual
-verdict per fixture rather than a full device netlist compare.
+These fixtures cover the connectivity: labeled nets, opens and shorts, and the
+optional netlist match. The regression checks the deck's textual verdict for each.
+The devices are covered by `test_cmim_lvs.py` and `test_passive_lvs.py` in
+`intm4tm2_tests/`.
 
 ## Layout
 

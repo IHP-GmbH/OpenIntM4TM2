@@ -1,11 +1,11 @@
 {
   "schema": "technology-package",
-  "schema_version": "1.4",
+  "schema_version": "1.5",
   "id": "intm4tm2",
   "roles": [
     "carrier"
   ],
-  "revision": "0.21.0",
+  "revision": "0.22.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -281,7 +281,8 @@
           "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/cmim_limits.py",
           "function": "cmim_capacitance",
           "args": ["w", "l"],
-          "unit": "F"
+          "unit": "F",
+          "assumed": true
         }
       },
       "xschem": {
@@ -289,6 +290,157 @@
         "pins": {
           "c0": "PLUS",
           "c1": "MINUS"
+        },
+        "params": {
+          "w": "w",
+          "l": "l"
+        }
+      }
+    },
+    "inductor2": {
+      "pcell": {
+        "library": "IntM4TM2",
+        "cell": "inductor2",
+        "fixed": { "blockqrc": true, "subE": false }
+      },
+      "terminals": {
+        "LA": { "layer": "TopMetal1" },
+        "LB": { "layer": "TopMetal1" }
+      },
+      "params": {
+        "w": { "unit": "um", "default": 2.0 },
+        "s": { "unit": "um", "default": 2.1 },
+        "d": { "unit": "um", "default": 25.84 },
+        "nr_r": { "unit": "count", "default": 2 }
+      },
+      "refusal": {
+        "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_limits.py",
+        "function": "inductor2_device_refusal",
+        "args": ["w", "s", "d", "nr_r"]
+      },
+      "dc_groups": [["LA", "LB"]],
+      "derived": {
+        "inductance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor2_inductance",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "H",
+          "assumed": true,
+          "backside": "none"
+        },
+        "resistance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor2_resistance",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "ohm",
+          "assumed": true,
+          "backside": "none"
+        }
+      },
+      "xschem": {
+        "symbol": "libs.tech/xschem/intm4tm2_pr/inductor2.sym",
+        "pins": {
+          "LA": "LA",
+          "LB": "LB"
+        },
+        "params": {
+          "w": "w",
+          "s": "s",
+          "d": "d",
+          "nr_r": "nr_r"
+        }
+      }
+    },
+    "inductor3": {
+      "pcell": {
+        "library": "IntM4TM2",
+        "cell": "inductor3",
+        "fixed": { "blockqrc": true, "subE": false }
+      },
+      "terminals": {
+        "LA": { "layer": "TopMetal1" },
+        "LB": { "layer": "TopMetal1" },
+        "LC": { "layer": "TopMetal2" }
+      },
+      "params": {
+        "w": { "unit": "um", "default": 2.0 },
+        "s": { "unit": "um", "default": 2.1 },
+        "d": { "unit": "um", "default": 25.84 },
+        "nr_r": { "unit": "count", "default": 2 }
+      },
+      "refusal": {
+        "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_limits.py",
+        "function": "inductor3_device_refusal",
+        "args": ["w", "s", "d", "nr_r"]
+      },
+      "dc_groups": [["LA", "LB", "LC"]],
+      "derived": {
+        "inductance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor3_inductance",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "H",
+          "assumed": true,
+          "backside": "none"
+        },
+        "resistance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor3_resistance",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "ohm",
+          "assumed": true,
+          "backside": "none"
+        }
+      },
+      "xschem": {
+        "symbol": "libs.tech/xschem/intm4tm2_pr/inductor3.sym",
+        "pins": {
+          "LA": "LA",
+          "LB": "LB",
+          "LC": "LC"
+        },
+        "params": {
+          "w": "w",
+          "s": "s",
+          "d": "d",
+          "nr_r": "nr_r"
+        }
+      }
+    },
+    "tfr": {
+      "pcell": {
+        "library": "IntM4TM2",
+        "cell": "tfr",
+        "fixed": { "contactRows": "1" }
+      },
+      "terminals": {
+        "PLUS": { "layer": "Metal5" },
+        "MINUS": { "layer": "Metal5" }
+      },
+      "params": {
+        "w": { "unit": "um", "default": 2.5 },
+        "l": { "unit": "um", "default": 3.5 }
+      },
+      "refusal": {
+        "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/tfr_limits.py",
+        "function": "tfr_refusal",
+        "args": ["w", "l"]
+      },
+      "dc_groups": [["PLUS", "MINUS"]],
+      "derived": {
+        "resistance": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/tfr_limits.py",
+          "function": "tfr_resistance",
+          "args": ["w", "l"],
+          "unit": "ohm",
+          "assumed": true
+        }
+      },
+      "xschem": {
+        "symbol": "libs.tech/xschem/intm4tm2_pr/tfr.sym",
+        "pins": {
+          "PLUS": "PLUS",
+          "MINUS": "MINUS"
         },
         "params": {
           "w": "w",

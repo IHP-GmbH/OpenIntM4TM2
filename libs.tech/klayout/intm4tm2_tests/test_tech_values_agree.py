@@ -27,6 +27,7 @@ cuts and the metals once more, for the router.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -128,3 +129,14 @@ def test_a_via4_landing_keeps_the_space_to_a_wire_on_the_next_track(variant, lay
     landing = via["min_cut_width_um"] + 2 * via[side]
     least = landing / 2 + metal["min_spacing_um"] + metal["min_width_um"] / 2
     assert metal["pitch_um"] >= round(least, 6)
+
+
+def test_the_tfr_model_states_the_pcell_values():
+    """ngspice does not read the JSON, so the model file repeats the values."""
+    text = (PDK_ROOT / "libs.tech" / "ngspice" / "models" / "resistors_mod.lib").read_text(encoding="utf-8")
+    sheet, width = re.search(r"r=\{([\d.]+)\*l/\(w\+([\d.]+)u\)\}", text).groups()
+    assert (float(sheet), float(width)) == (PCELL["tfr_rspec"], PCELL["tfr_lwd"])
+    row = json.loads((PDK_ROOT / "libs.tech" / "adk" / "technology.json").read_text(
+        encoding="utf-8"))["carrier_devices"]["tfr"]
+    assert {name: float(um) for name, um in re.findall(r"^\.param (\w)=([\d.]+)u$", text, re.M)} \
+        == {name: param["default"] for name, param in row["params"].items()}

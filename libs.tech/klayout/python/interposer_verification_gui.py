@@ -58,8 +58,8 @@ class VerificationDialog(pya.QDialog):
             self._combo("mode", "Check", ["Reference SPICE comparison", "Labeled connectivity only"])
             self._line("reference", "Reference SPICE", file=True)
             self._check("combine_devices", "Combine parallel MIM capacitors")
-            detail = pya.QLabel("Extraction: M4–TM2 connectivity and MIM capacitors.\n"
-                "Filler /22 and slits /24 are not electrically modeled; resistor/inductor extraction is not covered.")
+            detail = pya.QLabel("Extraction: M4–TM2 connectivity, MIM capacitors, inductors and thin-film resistors.\n"
+                "Filler /22 and slits /24 are not electrically modeled; nor is the resistance or inductance of the wires.")
             detail.wordWrap = True
             outer.addWidget(detail)
             self.fields["mode"].currentIndexChanged = self._update_scope
