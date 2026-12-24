@@ -79,13 +79,14 @@ CELLS = {
         terminals={"PLUS": (TOPMETAL1_PIN, (255, 20, 93495, 57980)),
                    "MINUS": (METAL5_PIN, (-600, -600, 94355, 58600))}),
     "tfr": dict(
-        pcell="tfr", args={"w": "5u", "l": "10u"},
+        pcell="tfr", args={"w": "5u", "l": "10u", "contactRows": "1"},
         body=(TFR, (0, 0, 5000, 10000)),
         extent=(0, -200, 5000, 10200),
         terminals={"PLUS": (METAL5_PIN, (0, -200, 5000, 490)),
                    "MINUS": (METAL5_PIN, (0, 9510, 5000, 10200))}),
     "inductor2": dict(
-        pcell="inductor2", args={"w": "20u", "s": "2.1u", "d": "280.82u", "nr_r": 3},
+        pcell="inductor2", args={"w": "20u", "s": "2.1u", "d": "280.82u", "nr_r": 3,
+                                 "blockqrc": True, "subE": False},
         body=None, extent=(-234640, -1000, 234640, 469280),
         terminals={"LA": (TOPMETAL1_PIN, (-58180, -1000, -38180, 1000)),
                    "LB": (TOPMETAL1_PIN, (38180, -1000, 58180, 1000))}),
@@ -96,7 +97,8 @@ CELLS = {
         terminals={"LA": (TOPMETAL2_PIN, (-21050, -1000, -1050, 1000)),
                    "LB": (TOPMETAL2_PIN, (1050, -1000, 21050, 1000))}),
     "inductor3": dict(
-        pcell="inductor3", args={"w": "20u", "s": "3u", "d": "200u", "nr_r": 2},
+        pcell="inductor3", args={"w": "20u", "s": "3u", "d": "200u", "nr_r": 2,
+                                 "blockqrc": True, "subE": False},
         body=None, extent=(-173020, -1000, 173020, 346040),
         terminals={"LA": (TOPMETAL1_PIN, (-33000, -1000, -13000, 1000)),
                    "LB": (TOPMETAL1_PIN, (13000, -1000, 33000, 1000)),

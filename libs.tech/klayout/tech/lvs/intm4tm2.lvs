@@ -80,6 +80,8 @@ rule_deck_path = File.join(File.dirname(__FILE__), "rule_decks")
 lvs_files = [
   'layers_definitions.lvs',   # layer inputs
   'mimcap_devices.lvs',       # cap_cmim device class / extractor / reader
+  'passive_devices.lvs',      # inductor2, inductor3, tfr classes / extractor / reader
+  'passive_extraction.lvs',   # their recognition and sizes; gives the two decks below topmetal1_net and the like
   'mimcap_extraction.lvs',    # cap_cmim derivations + device extraction
   'connectivity.lvs'          # metal stack connectivity, checks, compare
 ]

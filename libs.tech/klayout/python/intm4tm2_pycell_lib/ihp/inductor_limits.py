@@ -142,3 +142,19 @@ def inductor_refusal(cell, w_um, s_um, d_um, nr_r, rules_path=RULES_FILE):
                 f" nr_r={turns}, {_um(smallest)} um. Nothing is drawn."
                 f" Use a d of at least {_um(smallest)} um, or a smaller w, s or nr_r.")
     return None
+
+
+def inductor2_device_refusal(w_um, s_um, d_um, nr_r):
+    """inductor_refusal for an inductor2 placed as a device on the carrier: the
+    row of the technology package names one metal for each terminal, TopMetal1.
+    With one turn the cell has its terminals on TopMetal2, so that is refused."""
+    if float(nr_r) == 1:
+        return ("inductor2: nr_r=1 cannot be placed on the carrier, so nothing is drawn. Use an nr_r of 2 or more."
+                " With one turn the cell puts its terminals on TopMetal2, and this version of the PDK supports them"
+                " only on TopMetal1.")
+    return inductor_refusal('inductor2', w_um, s_um, d_um, nr_r)
+
+
+def inductor3_device_refusal(w_um, s_um, d_um, nr_r):
+    """inductor_refusal for an inductor3 placed as a device on the carrier."""
+    return inductor_refusal('inductor3', w_um, s_um, d_um, nr_r)

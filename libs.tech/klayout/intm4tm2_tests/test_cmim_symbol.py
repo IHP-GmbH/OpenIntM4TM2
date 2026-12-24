@@ -153,7 +153,8 @@ def test_cap_cmim_symbol_contract():
     # The on-canvas capacitance label must keep the computation
     # C = m * (w*l*1.5e-3 + 2*(w+l)*40e-12) (w/l in meters -> farads;
     # same as C[fF] = w*l*1.5 + 2*(w+l)*0.04 with w/l in um).
-    assert "@m * (@w * @l * 1.5e-3 + 2*( @w + @l ) * 40e-12)" in text
+    # The number is not confirmed, and the sheet says so beside it.
+    assert r"C=[ev \{@m * (@w * @l * 1.5e-3 + 2*( @w + @l ) * 40e-12)\}], assumed, not confirmed)" in text
 
 
 @pytest.mark.live_tool

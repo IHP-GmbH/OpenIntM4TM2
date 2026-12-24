@@ -24,15 +24,17 @@
 connect(metal4, via4)
 connect(via4, metal5)
 connect(metal5, topvia1_n_cap)
-connect(topvia1_n_cap, topmetal1)
-connect(topmetal1, topvia2)
-connect(topvia2, topmetal2)
+# The metal of an extracted inductor is left out (topmetal1_net, topvia2_net,
+# topmetal2_net, see the passive extraction deck): it would join its terminals.
+connect(topvia1_n_cap, topmetal1_net)
+connect(topmetal1_net, topvia2_net)
+connect(topvia2_net, topmetal2_net)
 
 # Attach net names from text labels
 connect(metal4, metal4_text)
 connect(metal5, metal5_text)
-connect(topmetal1, topmetal1_text)
-connect(topmetal2, topmetal2_text)
+connect(topmetal1_net, topmetal1_text)
+connect(topmetal2_net, topmetal2_text)
 
 # Extract netlist from layout
 netlist
@@ -45,7 +47,7 @@ end
 
 # Create pins for named top-level nets so the extracted SPICE netlist
 # exposes interface nets. Netlist#make_top_level_pins skips nets without
-# device terminals, and interposer nets away from MIM capacitors carry
+# device terminals, and interposer nets away from the devices carry
 # no device terminals - so pins are created explicitly here.
 if $top_lvl_pins.to_s == "true"
   top_circuit = netlist.top_circuit
@@ -58,7 +60,7 @@ end
 
 # Label-consistency connectivity checks (no schematic needed).
 # KLayout's device-graph compare tolerates unmatched floating nets, and
-# away from MIM capacitors the interposer nets carry no devices -
+# away from the devices the interposer nets carry none -
 # opens/shorts in labeled nets would pass silently. Check label topology
 # explicitly instead:
 #  - one net carrying two different labels -> short
@@ -90,13 +92,14 @@ label_nets.each do |lbl, nets|
 end
 
 # Compare with reference schematic (if provided). The schematic is read
-# with the MIM-aware SPICE reader (see mimcap_devices.lvs) so cap_cmim
-# devices in the reference netlist map to the extracted device class.
+# with a SPICE reader that knows cap_cmim, inductor2, inductor3 and tfr (see
+# mimcap_devices.lvs and passive_devices.lvs), so they map to the extracted
+# device classes.
 # Align first: it flattens circuits present on only one side (e.g. a
 # subcircuit of the reference, as the layout is extracted flat).
 reference_match = nil
 if $schematic
-  schematic($schematic, mim_spice_reader)
+  schematic($schematic, device_spice_reader)
   align
   # Strict port mode: a device terminal landing on a floating net (e.g. a
   # MIM cap drawn without its via) must not silently match a schematic
@@ -117,7 +120,7 @@ logger.info("LVS check complete for interposer backend layers and MIM capacitors
 # current output artifacts. A label-free layout cannot establish this check.
 status = if labeled_nets == 0
            "INCONCLUSIVE"
-         elsif connectivity_opens > 0 || connectivity_shorts > 0 || reference_match == false
+         elsif connectivity_opens > 0 || connectivity_shorts > 0 || passive_errors > 0 || reference_match == false
            "FAIL"
          else
            "PASS"

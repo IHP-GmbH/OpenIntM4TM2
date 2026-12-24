@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 ########################################################################
-"""Size limits of the tfr thin film resistor.
+"""Size limits and resistance of the tfr thin film resistor.
 
 The tfr PCell refuses a film the DRC would reject, with the message
 tfr_refusal returns. A tool that sizes a tfr without KLayout calls the same
@@ -24,7 +24,9 @@ and imports nothing from its package, so it can be loaded by its file path.
 
 The limits are read from the rule file the DRC reads,
 interposer_tech_default.json: TFR.a and TFR.a1 (Tfr_a, Tfr_a1, the film's
-width) and TFR.b and TFR.b1 (Tfr_b, Tfr_b1, its length). Lengths are in um.
+width) and TFR.b and TFR.b1 (Tfr_b, Tfr_b1, its length). The sheet resistance
+and the width correction are read from intm4tm2_tech.json (tfr_rspec, tfr_lwd);
+they are assumed, not confirmed. Lengths are in um.
 """
 
 import json
@@ -36,6 +38,9 @@ GRID_NM = 5
 RULES_FILE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.realpath(__file__)), '..', '..', '..',
     'tech', 'drc', 'rule_decks', 'interposer_tech_default.json'))
+
+TECH_FILE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), '..', 'intm4tm2_tech.json'))
 
 _KEYS = ('Tfr_a', 'Tfr_a1', 'Tfr_b', 'Tfr_b1')
 
@@ -81,3 +86,15 @@ def tfr_refusal(w_um, l_um, contact_rows=1, rules_path=RULES_FILE):
     if rows < 1:
         return f"tfr: contactRows={rows:g} is below 1. Nothing is drawn."
     return None
+
+
+def tfr_resistance(w_um, l_um, tech_path=TECH_FILE):
+    """Resistance in Ohm of a film w_um wide and l_um long, as the ngspice model
+    gives it: the sheet resistance times l / (w + the width correction). The
+    contacts are not in it.
+
+    w_um and l_um are taken through float(), as tfr_refusal takes them. The
+    function does not check the size: a tool asks tfr_refusal first."""
+    with open(tech_path, 'r') as techFile:
+        params = json.load(techFile)['techParams']
+    return float(params['tfr_rspec']) * float(l_um) / (float(w_um) + float(params['tfr_lwd']))
