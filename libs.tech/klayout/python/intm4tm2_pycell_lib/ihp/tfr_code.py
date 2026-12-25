@@ -26,6 +26,10 @@
 # to.  The cell draws no Metal4: Metal4 may neither touch the film nor run
 # under it.
 #
+# With topMetalTerminals the landings reach further past the film and carry a
+# bar of TopMetal1 on TopVia1 (terminal_stack.py), and the terminals are those
+# two bars.  The bars stop at the ends of the film.
+#
 # The geometry is built to the rules of the tfr deck (tfr.drc), read from the
 # same rule file the deck reads (interposer_tech_default.json):
 #
@@ -58,6 +62,7 @@ from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
 from .rule_values import GRID_NM, RULES_FILE, loadRulesNm
+from .terminal_stack import FLAGS, drawStack, stackPlan, stackRulesAsked, stackWidth
 from .tfr_limits import tfr_refusal, tfr_resistance
 
 # The film's width and length window is read and checked in tfr_limits.py.
@@ -69,7 +74,8 @@ DRAWN_KEYS = tuple(key for key in RULE_KEYS if not key.endswith(('_w', '_cr')))
 
 # How far each Metal5 landing reaches past its end of the film.  A routing
 # choice, not a rule: TFR.f2 alone would stop the landing 0.10 um past the
-# film, since the outer cut row sits TFR.d2 inside it.
+# film, since the outer cut row sits TFR.d2 inside it.  With a bar of
+# TopMetal1 on the landing, the width of the bar takes its place.
 M5_OVERHANG_NM = 200
 
 # Where the cuts and the two landings go, all in nm: cuts is a list of
@@ -102,9 +108,9 @@ def metal5Space(rules, height, run):
     return rules['Mn_b']
 
 
-def plan(rules, w, l, rowsAsked):
+def plan(rules, w, l, rowsAsked, overhang=M5_OVERHANG_NM):
     """The cuts and landings for a film w by l nm with up to rowsAsked rows of
-    cuts at each end."""
+    cuts at each end, the landings reaching overhang nm past the film."""
     viaSize, viaSpace, rowSpace = rules['Vn_a'], rules['Vn_b'], rules['Vn_b1']
     d1, d2, f2 = rules['Tfr_d1'], rules['Tfr_d2'], rules['Tfr_f2']
 
@@ -127,7 +133,7 @@ def plan(rules, w, l, rowsAsked):
     fits = (l - rules['Mn_b'] - 2 * (d2 + f2) + 2 * rowSpace) // (2 * rowPitch)
     for rows in range(min(rowsAsked, fits), 0, -1):
         rowStack = rows * viaSize + (rows - 1) * rowSpace
-        landing = M5_OVERHANG_NM + d2 + rowStack + f2
+        landing = overhang + d2 + rowStack + f2
         gap = l - 2 * (d2 + rowStack + f2)
         if gap >= metal5Space(rules, landing, w):
             break
@@ -146,8 +152,8 @@ def plan(rules, w, l, rowsAsked):
     # file made it larger, the landings widen past the film to keep it.
     left = min(0, x0 - rules['Tfr_f1'])
     right = max(w, x0 + usedX + rules['Tfr_f1'])
-    plus = (left, -M5_OVERHANG_NM, right, d2 + rowStack + f2)
-    minus = (left, l - d2 - rowStack - f2, right, l + M5_OVERHANG_NM)
+    plus = (left, -overhang, right, d2 + rowStack + f2)
+    minus = (left, l - d2 - rowStack - f2, right, l + overhang)
     return Plan(rows, cuts, plus, minus)
 
 
@@ -160,6 +166,7 @@ class tfr(DloGen):
         specs('w', '2.5u', 'Width')
         specs('l', '3.5u', 'Length')
         specs('contactRows', '1', 'Contact rows per terminal')
+        specs('topMetalTerminals', 'nil', 'Terminals on TopMetal1', ChoiceConstraint(list(FLAGS)))
 
     def setupParams(self, params):
         # process parameter values entered by user
@@ -174,11 +181,13 @@ class tfr(DloGen):
             raise ValueError(refusal)
         self.w, self.l = int(round(w * 1000)), int(round(l * 1000))
         self.contactRows = int(rows)
+        self.stackRules = stackRulesAsked('tfr', params['topMetalTerminals'], self.w)
 
         self.R = eng_string(tfr_resistance(self.w / 1000.0, self.l / 1000.0))
 
     def genLayout(self):
-        layout = plan(self.rules, self.w, self.l, self.contactRows)
+        overhang = stackWidth(self.stackRules) if self.stackRules else M5_OVERHANG_NM
+        layout = plan(self.rules, self.w, self.l, self.contactRows, overhang)
 
         def rect(layer, box):
             left, bottom, right, top = box
@@ -190,9 +199,15 @@ class tfr(DloGen):
         plus = rect(Layer('Metal5'), layout.plus)
         minus = rect(Layer('Metal5'), layout.minus)
 
+        pinLayer = 'Metal5'
+        if self.stackRules:
+            pinLayer = 'TopMetal1'
+            plus, minus = [drawStack(stackPlan(self.stackRules, 0, bottom, self.w, upright=False))
+                           for bottom in (-overhang, self.l)]
+
         labell = min(self.l, self.w) / 10000.0
-        MkPin(self, 'PLUS', 0, plus.getBBox(), Layer('Metal5', 'pin'), True, labell)
-        MkPin(self, 'MINUS', 1, minus.getBBox(), Layer('Metal5', 'pin'), True, labell)
+        MkPin(self, 'PLUS', 0, plus.getBBox(), Layer(pinLayer, 'pin'), True, labell)
+        MkPin(self, 'MINUS', 1, minus.getBBox(), Layer(pinLayer, 'pin'), True, labell)
 
         labelpos = Point(self.w / 2000.0, self.l / 2000.0)
         dbCreateLabel(self, Layer('TEXT'), labelpos, 'r=' + self.R, 'lowerCenter', 'R90', Font.EURO_STYLE, labell)

@@ -21,6 +21,12 @@ from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
 from .cmim_limits import cmim_refusal
+from .terminal_stack import FLAGS, drawStack, stackPlan, stackRulesAsked
+
+
+def nm(um):
+    return int(round(um * 1000))
+
 
 class cmim(DloGen):
 
@@ -55,6 +61,7 @@ class cmim(DloGen):
         specs('ic', '', 'Initial condition')
         specs('m', '1', 'Multiplier')
         specs('trise', '', 'Temp rise from ambient')
+        specs('topMetalTerminals', 'nil', 'Both terminals on TopMetal1', ChoiceConstraint(list(FLAGS)))
 
     def setupParams(self, params):
         # process parameter values entered by user
@@ -66,13 +73,15 @@ class cmim(DloGen):
         if refusal is not None:
             raise ValueError(refusal)
         self.C = eng_string(CbCapCalc('C', 0, params['l'], params['w'], 'cmim'))
+        self.techparams = self.tech.getTechParams()
+        self.stackRules = stackRulesAsked(
+            'cmim', params['topMetalTerminals'], nm(self.l + 2 * self.techparams['Mim_c']))
 
     def genLayout(self):
         # getGridResolution() returns 0.0 here, exactly as in the
         # IHP-Open-PDK reference implementation; GridFix() therefore works
         # on the 'grid' tech parameter fallback. Kept for parity.
         self.grid = self.tech.getGridResolution()
-        self.techparams = self.tech.getTechParams()
         self.epsilon = self.techparams['epsilon1']
 
         self.generateVias()
@@ -104,6 +113,16 @@ class cmim(DloGen):
         )
         bottomMetalBBox = Box(-self.techparams['Mim_c'], -self.techparams['Mim_c'], self.w + self.techparams['Mim_c'], self.l + self.techparams['Mim_c'])
 
+        if self.stackRules:
+            # The way up for MINUS: a bar of TopMetal1 along the right side,
+            # TM1.b away from the top plate, with the bottom plate under it.
+            low, high = nm(bottomMetalBBox.bottom), nm(bottomMetalBBox.top)
+            stack = stackPlan(self.stackRules, nm(topMetalBBox.right) + self.stackRules['TM1_b'],
+                              low, high - low, upright=True)
+            self.stackBar = drawStack(stack)
+            bottomMetalBBox = Box(bottomMetalBBox.left, bottomMetalBBox.bottom,
+                                  stack.bar[2] / 1000.0, bottomMetalBBox.top)
+
         Rect(Layer('MIM'), caplayerBBox)
         self.bottomMetal = Rect(Layer('Metal5'), bottomMetalBBox)
         self.topMetal= Rect(Layer('TopMetal1'), topMetalBBox)
@@ -119,13 +138,20 @@ class cmim(DloGen):
 
     def createPins(self, height):
         # The rim around the TopMetal1 plate is bottom plate only, so MINUS is
-        # named there. PLUS is named a quarter up the plate, clear of the text
-        # with the value. Both texts are on TEXT: the LVS takes net names from
-        # the text purpose of the metals.
+        # named there, or on its bar of TopMetal1 when the cell draws one. PLUS
+        # is named a quarter up the plate, clear of the text with the value.
+        # Both texts are on TEXT: the LVS takes net names from the text purpose
+        # of the metals.
         MkPin(self, 'PLUS', 0, self.topMetal.getBBox(), Layer('TopMetal1','pin'))
-        MkPin(self, 'MINUS', 1, self.bottomMetal.getBBox(), Layer('Metal5','pin'))
-        for name, y in (('PLUS', GridFix(self.l/4)), ('MINUS', -self.techparams['Mim_c']/2)):
-            dbCreateLabel(self, Layer('TEXT'), Point(self.w/2, y), name, 'centerCenter', 'R0', Font.EURO_STYLE, height)
+        if self.stackRules:
+            minus, minusLayer = self.stackBar.getBBox(), 'TopMetal1'
+            minusAt = Point(GridFix((minus.left + minus.right)/2), GridFix(self.l/2))
+        else:
+            minus, minusLayer = self.bottomMetal.getBBox(), 'Metal5'
+            minusAt = Point(self.w/2, -self.techparams['Mim_c']/2)
+        MkPin(self, 'MINUS', 1, minus, Layer(minusLayer,'pin'))
+        for name, at in (('PLUS', Point(self.w/2, GridFix(self.l/4))), ('MINUS', minusAt)):
+            dbCreateLabel(self, Layer('TEXT'), at, name, 'centerCenter', 'R0', Font.EURO_STYLE, height)
 
     def generateVias(self):
         cont_over = self.techparams['Mim_d']

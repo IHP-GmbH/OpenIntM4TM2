@@ -99,7 +99,7 @@ for name, cases in job["layouts"].items():
             metal, x, y = case["label"]
             cell.shapes(ly.layer(metal, 25)).insert(pya.DText("OTHER", x, y).to_itype(ly.dbu))
         for terminal, net in case["nets"].items():
-            metal, p, half = case["metal"][terminal], at[terminal], case["sizes"]["w"] / 2
+            metal, p, half = case["metal"][terminal], at[terminal], case["wire"] / 2
             out = 20 if terminal == "MINUS" else -20
             cell.shapes(ly.layer(metal, 0)).insert(
                 pya.DBox(p.x - half, p.y, p.x + half, p.y + out).to_itype(ly.dbu))
@@ -126,14 +126,15 @@ def coil(cell="inductor2", w=6.0, s=3.0, d=90.0, nr_r=2, angle=0, cut=(), add=()
     return dict(
         cell=cell, angle=angle, mirror=mirror, step=step, cut=list(cut), add=list(add), label=label, metal=metal,
         args=dict(w=f"{w}u", s=f"{s}u", d=f"{d}u", nr_r=nr_r) | ROWS[cell]["pcell"]["fixed"],
-        sizes=dict(w=w, s=s, d=d, nr_r=nr_r))
+        wire=w, sizes=dict(w=w, s=s, d=d, nr_r=nr_r))
 
 
-def film(w=5.0, l=20.0, angle=0, cut=(), add=(), **contacts):  # noqa: E741
+def film(w=5.0, l=20.0, angle=0, cut=(), add=(), **changed):  # noqa: E741
+    args = dict(w=f"{w}u", l=f"{l}u") | ROWS["tfr"]["pcell"]["fixed"] | changed
     return dict(
         cell="tfr", angle=angle, mirror=False, step=STEP_UM, cut=list(cut), add=list(add), label=None,
-        metal={"PLUS": 67, "MINUS": 67},
-        args=dict(w=f"{w}u", l=f"{l}u") | ROWS["tfr"]["pcell"]["fixed"] | contacts, sizes=dict(w=w, l=l))
+        metal=dict.fromkeys(("PLUS", "MINUS"), 126 if args["topMetalTerminals"] == "t" else 67),
+        args=args, wire=w, sizes=dict(w=w, l=l))
 
 
 def default(device):
@@ -172,6 +173,7 @@ CLEAN |= {
     "wide_track": coil(w=29.99, s=5.0, d=270.0),
     "long_film": film(w=2.5, l=100.0),
     "wide_film": film(w=20.0, l=3.5),
+    "film_on_metal5": film(topMetalTerminals="nil"),
     # A net of its own that crosses inside the coil and touches nothing.
     "foreign_wire": coil(add=[(TM2, (-10, 80, 10, 90))]),
     # One that runs beside a lead, a little into the marker.
@@ -249,6 +251,7 @@ LAYOUT_FAULTS = {
     "film_cut": (FILM, film(cut=[(THINFILM, (-1, 9, 6, 11))])),
     "film_notch": (FILM, film(cut=[(THINFILM, (-1, 9, 2, 11))])),
     "film_without_vias": (FILM, film(cut=[(VIA4, (0, 19, 5, 20))])),
+    "film_on_metal5_without_vias": (FILM, film(cut=[(VIA4, (0, 19, 5, 20))], topMetalTerminals="nil")),
     # The current leaves the film before its end: a finger of the contact, and
     # contacts in the middle of the film.
     "film_finger": (FILM, film(add=[(M5, (1, 0, 2, 8.2)), (VIA4, (1.4, 7.9, 1.59, 8.09))])),

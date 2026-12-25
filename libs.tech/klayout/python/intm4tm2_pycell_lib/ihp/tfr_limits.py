@@ -91,7 +91,7 @@ def tfr_refusal(w_um, l_um, contact_rows=1, rules_path=RULES_FILE):
 def tfr_resistance(w_um, l_um, tech_path=TECH_FILE):
     """Resistance in Ohm of a film w_um wide and l_um long, as the ngspice model
     gives it: the sheet resistance times l / (w + the width correction). The
-    contacts are not in it.
+    contacts, the landings and the way up to TopMetal1 are not in it.
 
     w_um and l_um are taken through float(), as tfr_refusal takes them. The
     function does not check the size: a tool asks tfr_refusal first."""
