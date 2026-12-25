@@ -204,6 +204,11 @@ length `l` (micrometres):
 - PLUS plate (TopMetal1) = inner rectangle derived from the PCell via array
   (a couple of microns smaller than the Metal5 plate, concentric with it).
 
+The footprints show the cell with `topMetalTerminals` at its default, `nil`. The device row
+`cap_cmim` of the technology package places the cell with `t`: `MINUS` then comes up to a
+TopMetal1 bar on the right side, and the cell is 2.1 to 2.9 um wider there than the
+footprint.
+
 Both plates share the same centre. The footprint's courtyard and fab outline
 follow the outer Metal5 rectangle. The discrete family is keyed by round
 capacitance (`CMIM_10fF` ... `CMIM_5pF`, anchored at `CMIM_100fF`); see

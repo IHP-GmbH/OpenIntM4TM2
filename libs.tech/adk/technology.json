@@ -5,7 +5,7 @@
   "roles": [
     "carrier"
   ],
-  "revision": "0.22.0",
+  "revision": "0.23.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -249,7 +249,8 @@
         "library": "IntM4TM2",
         "cell": "cmim",
         "fixed": {
-          "Calculate": "C"
+          "Calculate": "C",
+          "topMetalTerminals": "t"
         }
       },
       "terminals": {
@@ -257,7 +258,7 @@
           "layer": "TopMetal1"
         },
         "MINUS": {
-          "layer": "Metal5"
+          "layer": "TopMetal1"
         }
       },
       "params": {
@@ -411,11 +412,11 @@
       "pcell": {
         "library": "IntM4TM2",
         "cell": "tfr",
-        "fixed": { "contactRows": "1" }
+        "fixed": { "contactRows": "1", "topMetalTerminals": "t" }
       },
       "terminals": {
-        "PLUS": { "layer": "Metal5" },
-        "MINUS": { "layer": "Metal5" }
+        "PLUS": { "layer": "TopMetal1" },
+        "MINUS": { "layer": "TopMetal1" }
       },
       "params": {
         "w": { "unit": "um", "default": 2.5 },

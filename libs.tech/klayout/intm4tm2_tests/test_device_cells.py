@@ -41,6 +41,7 @@ PYTHON_DIR = Path(__file__).resolve().parents[1] / "python"
 
 MIM, METAL5_PIN = (36, 0), (67, 2)
 TFR = (146, 0)
+VIA4, TOPVIA1, VMIM = (66, 0), (125, 0), (129, 0)
 TOPMETAL1, TOPMETAL1_PIN = (126, 0), (126, 2)
 TOPMETAL2_PIN = (134, 2)
 # The text layers the LVS takes net names from.
@@ -50,7 +51,28 @@ NET_NAME_LAYERS = [(50, 25), (67, 25), (126, 25), (134, 25)]
 # the terminals, each a pin layer and a box. Boxes in nm, as left, bottom, right, top.
 # The centre a tool places by is the extent's, rounded down to the 5 nm grid.
 CELLS = {
+    # As the device rows of the technology package place them: every terminal on
+    # TopMetal1.
     "cmim": dict(
+        pcell="cmim", args={"Calculate": "C", "topMetalTerminals": "t", "w": "10u", "l": "5u"},
+        body=(MIM, (0, 0, 10000, 5000)),
+        extent=(-600, -600, 13320, 5600),
+        terminals={"PLUS": (TOPMETAL1_PIN, (-40, -20, 10040, 5020)),
+                   "MINUS": (TOPMETAL1_PIN, (11680, -600, 13320, 5600))}),
+    "cmim_smallest_on_topmetal1": dict(
+        pcell="cmim", args={"Calculate": "C", "topMetalTerminals": "t", "w": "1.14u", "l": "1.145u"},
+        body=(MIM, (0, 0, 1140, 1145)),
+        extent=(-600, -600, 4670, 1745),
+        terminals={"PLUS": (TOPMETAL1_PIN, (-250, -250, 1390, 1390)),
+                   "MINUS": (TOPMETAL1_PIN, (3030, -600, 4670, 1745))}),
+    "tfr": dict(
+        pcell="tfr", args={"w": "5u", "l": "10u", "contactRows": "1", "topMetalTerminals": "t"},
+        body=(TFR, (0, 0, 5000, 10000)),
+        extent=(0, -1640, 5000, 11640),
+        terminals={"PLUS": (TOPMETAL1_PIN, (0, -1640, 5000, 0)),
+                   "MINUS": (TOPMETAL1_PIN, (0, 10000, 5000, 11640))}),
+    # As the cells draw them unless asked: the terminals where the device is.
+    "cmim_on_metal5": dict(
         pcell="cmim", args={"Calculate": "C", "w": "10u", "l": "5u"},
         body=(MIM, (0, 0, 10000, 5000)),
         extent=(-600, -600, 10600, 5600),
@@ -78,7 +100,7 @@ CELLS = {
         extent=(-600, -600, 94355, 58600),
         terminals={"PLUS": (TOPMETAL1_PIN, (255, 20, 93495, 57980)),
                    "MINUS": (METAL5_PIN, (-600, -600, 94355, 58600))}),
-    "tfr": dict(
+    "tfr_on_metal5": dict(
         pcell="tfr", args={"w": "5u", "l": "10u", "contactRows": "1"},
         body=(TFR, (0, 0, 5000, 10000)),
         extent=(0, -200, 5000, 10200),
@@ -142,6 +164,7 @@ def drawn(tmp_path_factory):
     env.pop("KLAYOUT_PATH", None)
     env.pop("KLAYOUT_LYP_FILE", None)
     request = {key: (cell["pcell"], cell["args"]) for key, cell in CELLS.items()}
+    request |= {f"{cell}_wrong_switch": (cell, {"topMetalTerminals": "true"}) for cell in ("cmim", "tfr")}
     result = subprocess.run(
         [sys.executable, "-c", SCRIPT, str(PYTHON_DIR), json.dumps(request)],
         capture_output=True, text=True, env=env, timeout=120)
@@ -199,10 +222,24 @@ def test_terminal_texts_do_not_name_nets(drawn, key):
     assert [text for text in drawn[key]["texts"] if tuple(text[0]) in NET_NAME_LAYERS] == []
 
 
-@pytest.mark.parametrize("key", ["cmim", "cmim_smallest"])
+@pytest.mark.parametrize("key", [key for key, cell in CELLS.items() if cell["pcell"] == "cmim"])
 def test_minus_text_is_beside_the_top_plate(drawn, key):
-    # The bottom plate lies under the top one. A text on the rim that only
-    # the bottom plate has says without doubt which one it names.
+    # The bottom plate lies under the top one. A text outside the top plate
+    # says without doubt which one it names.
     points = [at for _, text, at in drawn[key]["texts"] if text == "MINUS"]
     assert len(points) == 1
-    assert not any(_inside(points[0], box) for box in _boxes(drawn[key], TOPMETAL1))
+    assert not _inside(points[0], CELLS[key]["terminals"]["PLUS"][1])
+
+
+def test_the_switch_adds_only_what_leads_up(drawn):
+    """The film or the plate and its contacts are the same with the terminals
+    on TopMetal1, at the one row of contacts the device rows ask for."""
+    for on, off in (("cmim", "cmim_on_metal5"), ("tfr", "tfr_on_metal5")):
+        for layer in (MIM, TFR, VMIM, VIA4):
+            assert _boxes(drawn[on], layer) == _boxes(drawn[off], layer), (on, layer)
+        assert _boxes(drawn[off], TOPVIA1) == [] != _boxes(drawn[on], TOPVIA1), on
+
+
+@pytest.mark.parametrize("cell", ["cmim", "tfr"])
+def test_a_switch_that_is_neither_draws_nothing(drawn, cell):
+    assert drawn[f"{cell}_wrong_switch"] == {"shapes": [], "texts": []}
