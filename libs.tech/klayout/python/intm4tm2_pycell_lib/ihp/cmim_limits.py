@@ -34,6 +34,9 @@ import math
 import os
 
 GRID_NM = 5
+# From here on a float no longer holds every nm, so a size on the grid cannot be
+# told from one off it. Both are refused as off the grid.
+_FIRST_COARSE_NM = 2 ** 53
 _EXAMPLE_STEP_NM = 10  # the MIM.f message's example length is a whole 0.01 um
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
@@ -75,7 +78,7 @@ def _tech(path):
 
 def _nm(um):
     """um in integer nm, or None when it is not on the grid."""
-    if not math.isfinite(um):
+    if not abs(um * 1000) < _FIRST_COARSE_NM:  # nor is nan
         return None
     nm = int(round(um * 1000))
     if abs(um * 1000 - nm) > 1e-3 or nm % GRID_NM:

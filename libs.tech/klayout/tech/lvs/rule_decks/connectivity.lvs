@@ -126,4 +126,5 @@ status = if labeled_nets == 0
            "PASS"
          end
 mode = $schematic ? "reference" : "connectivity"
-puts "INTERPOSER_LVS_RESULT mode=#{mode} status=#{status} labeled_nets=#{labeled_nets} opens=#{connectivity_opens} shorts=#{connectivity_shorts}"
+puts "INTERPOSER_LVS_RESULT mode=#{mode} status=#{status} labeled_nets=#{labeled_nets} opens=#{connectivity_opens} " \
+     "shorts=#{connectivity_shorts} device_errors=#{passive_errors}"

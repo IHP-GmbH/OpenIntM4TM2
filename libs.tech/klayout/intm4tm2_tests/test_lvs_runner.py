@@ -23,7 +23,7 @@ def completed(reference=False, status="PASS", labeled=2, opens=0, shorts=0,
             (compare if reference else "No schematic provided - connectivity check only") +
             "\n" + runner.COMPLETION + "\n" +
             f"INTERPOSER_LVS_RESULT mode={mode} status={status} labeled_nets={labeled} "
-            f"opens={opens} shorts={shorts}\n")
+            f"opens={opens} shorts={shorts} device_errors={faulty}\n")
 
 
 @pytest.mark.parametrize("reference, options, code", [
@@ -58,6 +58,9 @@ def test_completed_scoped_verdict(reference, options, code):
     (completed(status="FAIL"), False),
     (completed().replace("opens=0", "opens=1"), False),
     (completed().replace("shorts=0", "shorts=1"), False),
+    (completed().replace("device_errors=0", "device_errors=1"), False),
+    (completed(faulty=2, status="FAIL").replace("device_errors=2", "device_errors=1"), False),
+    (completed().replace(" device_errors=0", ""), False),
     (completed().replace("labeled_nets=2", "labeled_nets=-1"), False),
     (completed(True).replace("LVS netlists match", ""), True),
     (completed(True) + "LVS netlists do NOT match\n", True),

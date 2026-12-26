@@ -103,6 +103,11 @@ def test_values_that_are_not_finite_numbers_are_refused():
     assert limits.cmim_refusal("1.14", "1.145") is None
 
 
+@pytest.mark.parametrize("size", [1e13, 5.0 * 2**600, 1e308, -1e308])
+def test_a_size_too_large_for_the_grid_is_refused(size):
+    assert limits.cmim_refusal(size, size).startswith(f"cmim: w={size:g} um is not on the 5 nm grid.")
+
+
 def test_the_grid_and_rule_file_are_rule_values():
     """cmim_limits repeats two names of rule_values.py, which it may not import."""
     rule_values = _load(PYCELL_LIB / "ihp" / "rule_values.py", "rule_values_by_path")

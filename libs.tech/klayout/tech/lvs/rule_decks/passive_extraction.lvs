@@ -53,10 +53,6 @@ end
 # Reads one coil. metals, pins and labels have one entry for TopMetal1 and one
 # for TopMetal2. The metals and the vias are ShapesByPlace.
 class CoilReader
-  # The leads and their pins reach the edge of the marker, the turns stay 30 um
-  # inside it. A terminal is where a lead crosses a line 2 um inside the marker,
-  # so a wire or a via on the pin may reach into the marker.
-  RIM_UM = 2.0
   TERMINAL_UM = 0.2
 
   Coil = Struct.new(:name, :core, :bodies, :ends, :vias)
@@ -73,7 +69,7 @@ class CoilReader
   # A Coil, or [kind, text, ...] for what is wrong with it, or nil without a pin
   def read(marker_polygon)
     marker = RBA::Region.new(marker_polygon)
-    rim = (RIM_UM / @dbu).round
+    rim = (PassiveShapes::RIM_UM / @dbu).round
     core = marker.sized(-rim)
     # Where each pin may meet the line, straight in from the edge: [metal, region]
     reach = @pins.each_with_index.flat_map do |pins, metal|

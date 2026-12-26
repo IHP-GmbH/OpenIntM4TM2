@@ -51,6 +51,9 @@ REFUSED = [
     ("no_rows", 5, 5, 0, "tfr: contactRows=0 is below 1. Nothing is drawn."),
     ("part_row", 5, 5, 1.5, "tfr: contactRows=1.5 is not a whole number. Nothing is drawn."),
     ("not_a_number", float("nan"), 5, 1, "tfr: w=nan um is not on the 5 nm grid. Nothing is drawn."),
+    ("too_large_for_the_grid", 1e13, 5, 1, "tfr: w=1e+13 um is not on the 5 nm grid. Nothing is drawn."),
+    ("too_large_for_a_float", 1e308, 5, 1, "tfr: w=1e+308 um is not on the 5 nm grid. Nothing is drawn."),
+    ("too_large_and_negative", 5, -1e308, 1, "tfr: l=-1e+308 um is not on the 5 nm grid. Nothing is drawn."),
 ]
 
 

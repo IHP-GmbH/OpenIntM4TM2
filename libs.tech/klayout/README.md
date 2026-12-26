@@ -173,7 +173,7 @@ Interposer DRC report categories are the deck's rule identifiers (for example
 must preserve the actual rule names rather than filter for assembly prefixes.
 LVS is a KLayout LVS database, not a DRC category report. The wrapper validates
 the runset's unique final `INTERPOSER_LVS_RESULT mode=... status=... labeled_nets=...
-opens=... shorts=...` record, completion and fresh nonempty outputs. In
+opens=... shorts=... device_errors=...` record, completion and fresh nonempty outputs. In
 connectivity-only mode omit `--netlist`, retain that restricted scope, and do not
 expect `.lvsdb`. Reference SPICE must describe intended **interposer** connectivity
 and supported devices; neither a die CDL nor a `.chiplet`/assembly contract is

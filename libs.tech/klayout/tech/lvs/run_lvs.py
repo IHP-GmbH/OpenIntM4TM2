@@ -260,7 +260,8 @@ def check_lvs_results(results_files: list):
 COMPLETION = "LVS check complete for interposer backend layers and MIM capacitors"
 RESULT = re.compile(
     r"^INTERPOSER_LVS_RESULT mode=(reference|connectivity) "
-    r"status=(PASS|FAIL|INCONCLUSIVE) labeled_nets=(\d+) opens=(\d+) shorts=(\d+)$",
+    r"status=(PASS|FAIL|INCONCLUSIVE) labeled_nets=(\d+) opens=(\d+) shorts=(\d+) "
+    r"device_errors=(\d+)$",
     re.MULTILINE,
 )
 
@@ -271,12 +272,13 @@ def result_exit_code(output, reference):
     if (output.count(COMPLETION) != 1 or len(rows) != 1 or
             output.count("INTERPOSER_LVS_RESULT") != 1):
         raise RuntimeError("Missing or ambiguous interposer LVS completion/result")
-    mode, status, labeled, opens, shorts = rows[0]
+    mode, status, labeled, opens, shorts, faulty = rows[0]
     if mode != ("reference" if reference else "connectivity"):
         raise RuntimeError("Interposer LVS result mode differs from the requested check")
-    labeled, opens, shorts = int(labeled), int(opens), int(shorts)
+    labeled, opens, shorts, faulty = int(labeled), int(opens), int(shorts), int(faulty)
     if (opens != output.count("Connectivity OPEN:") or
-            shorts != output.count("Connectivity SHORT:")):
+            shorts != output.count("Connectivity SHORT:") or
+            faulty != output.count("Device ERROR:")):
         raise RuntimeError("Interposer LVS finding census disagrees with the log")
     matched = output.count("LVS netlists match")
     mismatched = output.count("LVS netlists do NOT match")
@@ -284,7 +286,7 @@ def result_exit_code(output, reference):
             output.count("No schematic provided - connectivity check only") != int(not reference)):
         raise RuntimeError("Missing or inconsistent interposer reference-comparison result")
     expected = ("INCONCLUSIVE" if not labeled else
-                "FAIL" if opens or shorts or mismatched or "Device ERROR:" in output else "PASS")
+                "FAIL" if opens or shorts or mismatched or faulty else "PASS")
     if status != expected:
         raise RuntimeError("Interposer LVS verdict contradicts its population/findings")
     return {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}[status]

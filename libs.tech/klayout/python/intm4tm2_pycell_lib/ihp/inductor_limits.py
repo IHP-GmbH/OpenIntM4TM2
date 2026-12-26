@@ -37,6 +37,9 @@ import os
 GRID_UM = 0.005
 STEP_NM = 10  # w, s and d: the cells draw half of each on either side of an axis
 S_MIN_UM = 2.1
+# From here on a float no longer holds every nm, so a size on the grid cannot be
+# told from one off it. Both are refused as off the grid.
+_FIRST_COARSE_NM = 2 ** 53
 
 _EPSILON = 0.001  # epsilon1 of intm4tm2_tech.json: a value this close to a grid point is on it
 _HERE = os.path.dirname(os.path.realpath(__file__))
@@ -60,7 +63,7 @@ def _grid(um):
 
 
 def _on_step(um):
-    return math.isfinite(um) and abs(um * 1000 / STEP_NM - round(um * 1000 / STEP_NM)) < 1e-4
+    return abs(um * 1000) < _FIRST_COARSE_NM and abs(um * 1000 / STEP_NM - round(um * 1000 / STEP_NM)) < 1e-4
 
 
 def _check_cell(cell):
@@ -103,7 +106,8 @@ def inductor_refusal(cell, w_um, s_um, d_um, nr_r, rules_path=RULES_FILE):
     The checks run in this order: step, turns, width and space, diameter. Only
     the first that fails is reported, with one line for each parameter that
     fails it. The values are taken through float(), so a number given as text,
-    as a tool reads it from a file, is checked as that number.
+    as a tool reads it from a file, is checked as that number. The turns have no
+    upper limit, and d has none but the one all lengths have, 2**53 nm.
     """
     _check_cell(cell)
     w, s, d, turns = float(w_um), float(s_um), float(d_um), float(nr_r)

@@ -119,6 +119,14 @@ def test_values_given_as_text_are_checked_as_numbers():
     assert limits.inductor_refusal("inductor2", "nan", "2.1", "150", "1").startswith("inductor2: w=nan um is not")
 
 
+@pytest.mark.parametrize("size", [1e14, 1e305, 1e308, -1e308])
+@pytest.mark.parametrize("name", ["w", "s", "d"])
+def test_a_size_too_large_for_the_grid_is_refused(name, size):
+    sizes = dict(w=6.0, s=3.0, d=90.0) | {name: size}
+    said = limits.inductor_refusal("inductor2", sizes["w"], sizes["s"], sizes["d"], 2)
+    assert said.startswith(f"inductor2: {name}={size:.10g} um is not a multiple of 0.01 um.")
+
+
 def test_the_smallest_diameter_takes_text_as_well():
     assert limits.minimum_diameter("inductor2", "2", "2.1", "1") == limits.minimum_diameter("inductor2", 2, 2.1, 1)
 
