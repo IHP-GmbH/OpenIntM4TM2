@@ -158,3 +158,46 @@ def inductor2_device_refusal(w_um, s_um, d_um, nr_r):
 def inductor3_device_refusal(w_um, s_um, d_um, nr_r):
     """inductor_refusal for an inductor3 placed as a device on the carrier."""
     return inductor_refusal('inductor3', w_um, s_um, d_um, nr_r)
+
+
+# The sizes the simulation models of ../../../../ngspice/models/inductors_mod.lib
+# were made and checked for. ngspice stops outside them, but does not say
+# which size it is. The claims file inductors_mod.json states the same numbers.
+MODEL_TURNS = {'inductor2': 3, 'inductor3': 2}
+MODEL_W_UM = (6.0, 20.0)
+MODEL_S_UM = (2.1, 5.0)
+MODEL_D_UM = {'inductor2': (0.0, 400.0), 'inductor3': (80.0, 400.0)}  # and at least minimum_diameter
+
+
+def inductor_model_refusal(cell, w_um, s_um, d_um, nr_r):
+    """None when the simulation model of `cell` holds for this size, otherwise
+    the message. A size the cell itself refuses gives the message of the cell."""
+    drawn = inductor_refusal(cell, w_um, s_um, d_um, nr_r)
+    if drawn:
+        return drawn
+    w, s, d, turns = float(w_um), float(s_um), float(d_um), int(float(nr_r))
+    if turns != MODEL_TURNS[cell]:
+        return (f"{cell}: there is no simulation model for nr_r={turns}. The cell can be drawn, but not simulated."
+                f" The model holds for nr_r={MODEL_TURNS[cell]} only.")
+    outside = [f"{cell}: {name}={_um(um)} um is outside the simulation model. The cell can be drawn, but not simulated."
+               f" The model holds for {name} from {low:g} to {high:g} um."
+               for name, um, (low, high) in (('w', w, MODEL_W_UM), ('s', s, MODEL_S_UM))
+               if not low - 1e-6 <= um <= high + 1e-6]
+    if outside:
+        return '\n'.join(outside)
+    low = max(MODEL_D_UM[cell][0], minimum_diameter(cell, w, s, turns))
+    high = MODEL_D_UM[cell][1]
+    if not low - 1e-6 <= d <= high + 1e-6:
+        return (f"{cell}: d={_um(d)} um is outside the simulation model. The cell can be drawn, but not simulated."
+                f" For w={_um(w)} um and s={_um(s)} um the model holds for d from {_um(low)} to {high:g} um.")
+    return None
+
+
+# A technology package calls a check with the parameters of the device only, so
+# each cell has its own.
+def inductor2_model_refusal(w_um, s_um, d_um, nr_r):
+    return inductor_model_refusal('inductor2', w_um, s_um, d_um, nr_r)
+
+
+def inductor3_model_refusal(w_um, s_um, d_um, nr_r):
+    return inductor_model_refusal('inductor3', w_um, s_um, d_um, nr_r)

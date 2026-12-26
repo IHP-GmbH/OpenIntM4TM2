@@ -1,0 +1,421 @@
+*******************************************************************************
+*
+* Copyright 2026 IHP PDK Authors
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*     https://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*
+*******************************************************************************
+* Circuit models of the coils inductor2 (3 turns) and inductor3 (2 turns, with a centre tap) of the interposer
+* IntM4TM2, for ngspice.
+*
+* Use: X1 LA LB inductor2 w=20u s=2.1u d=300u nr_r=3 back=0, or X1 LA LB LC inductor3 w=20u s=2.1u d=300u nr_r=2
+* back=0. Sizes in metres, as the symbols write them.
+*
+* back is the metal on the backside of the interposer: 0 no metal, 1 metal grounded, 2 metal not connected. The
+* symbols do not write it; without it, there is no metal.
+*
+* With back=2 also give cpl in farad, for example cpl=95f: the capacitance between the backside metal and the ground
+* around the coil. Leave out the capacitance between the coil and that metal, it is already in the model. In the EM
+* solves the metal was a sheet that reaches at least 360 um past the ground frame. With back 0 or 1, cpl is not used.
+*
+* Sizes: inductor2: nr_r 3, w 6 to 20 um, s 2.1 to 5 um, d from the smallest the cell draws to 400 um; inductor3: nr_r
+* 2, w 6 to 20 um, s 2.1 to 5 um, d from the smallest the cell draws, but at least 80 um, to 400 um.
+*
+* ngspice stops when it reads a line that the model does not cover, and names one of these resistors:
+* coil_size_outside_the_checked_range (w, s, d or nr_r), coil_back_is_0_1_or_2_and_2_needs_cpl,
+* coil_takes_no_m_write_one_line_per_coil. Near the smallest d it still takes a coil up to 0.3 um too small, since the
+* cell rounds that size to its grid; inductor_line.py is exact.
+*
+* In a .control block, alterparam and reset keep the last circuit when a new size is refused, so the old values are
+* printed again. Write set strict_errorhandling at the start of the block; ngspice then stops.
+*
+* For coils in parallel write one line for each. m on the line is refused: ngspice would divide the inductances by m
+* but not their coupling. With ngbehavior hs or hsa ngspice warns that m on the .subckt line overrides the multiplier;
+* that is meant.
+*
+* The subcircuit has w=20u s=2.1u d=300u as its own defaults, so always give the three sizes. In the expression of
+* another parameter, as in d={m*100u}, the names w, s, d, nr_r, back, cpl, m, rs1, rs2, rcut, dw, sig and rsb mean the
+* parameters of the subcircuit and not those of the testbench; w={w} is safe.
+*
+* WHAT IS CLAIMED: the model differs from the EM solves by no more than this.
+*
+* inductor2, no metal on the backside: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15
+* pH, whichever is larger; Q 5 %, up to 1.42 GHz. Not claimed: resonance.
+*
+* inductor2, metal grounded: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15 pH,
+* whichever is larger (only w at least 6.73 um); resonance 3 %, where it is below 12.5 GHz (only d at most 301.15 um).
+* Not claimed: Q at any frequency, how the inductance changes between two backside cases.
+*
+* inductor2, metal not connected: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15 pH,
+* whichever is larger; Q 5 %, up to 1.42 GHz. Not claimed: resonance, how the inductance changes between two backside
+* cases.
+*
+* inductor3, no metal on the backside: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15
+* pH, whichever is larger; half inductance 5 % (only w at most 18.9 um); Q 5 %, up to 1.42 GHz. Not claimed:
+* resonance, coupling of the two halves, common mode, Q and resistance of one half.
+*
+* inductor3, metal grounded: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15 pH,
+* whichever is larger; half inductance 5 % (only w at most 18.9 um); Q 5 %, up to 1.42 GHz. Not claimed: resonance,
+* coupling of the two halves, common mode, how the inductance changes between two backside cases, Q and resistance of
+* one half.
+*
+* inductor3, metal not connected: resistance at 10 MHz 2 % or 20 mOhm, whichever is larger; inductance 3 % or 15 pH,
+* whichever is larger; half inductance 5 %; Q 5 %, up to 1.42 GHz. Not claimed: resonance, coupling of the two halves,
+* common mode, how the inductance changes between two backside cases, Q and resistance of one half.
+*
+* How they are measured: Z between LA and LB, with one of the two at ground or both driven against each other; LC of
+* inductor3 open or, driven from both ends, at ground. L is Im(Z)/(2 pi f), Q is Im(Z)/Re(Z). Half inductance: LA or
+* LB driven, the other open, LC at ground. Resistance above 10 MHz has no limit of its own.
+*
+* Checked up to 1.42 GHz. Above 1.42 GHz the model still gives values, but nobody has checked them. The one exception
+* is the resonance frequency: it was checked too, for coils that resonate below 12.5 GHz.
+*
+* Not claimed: peak Q and its frequency, Im Y and Re Y11, the S-parameters, and how the resistance changes between two
+* backside cases.
+*
+* Q of one half of inductor3 came out up to 9.3 % too high and its resistance up to 7.5 % too low, both at 1.42 GHz on
+* tracks of 17.66 and 18.9 um.
+*
+* With metal not connected, the check of how the inductance changes against no metal failed: on the ten coils solved
+* the model makes the drop of L 0.9 to 1.8 % of L too large, where the limit was 1 %.
+*
+* "Metal grounded" means: connected to the ground of the coil's ports by two posts through the silicon at the ends of
+* the frame's lower bar, as in the solves. This PDK has no device for such posts. Connected in another way, the
+* accuracy is not claimed: L can be up to about 2 % higher than the model gives. This was calculated, not solved.
+*
+* "Metal not connected": the model gives L 0.2 to 2.2 % too low on all ten coils solved, because it includes the loop
+* of the two posts that ground the metal in the other case.
+*
+* Metal not connected is claimed only between the sizes solved for it: inductor2, w 6.73 to 20 um, s 2.1 to 4.93 um, d
+* 164.13 to 394.77 um, cpl 84.2 to 137.1 fF; inductor3, w 6.5 to 20 um, s 2.1 to 3.5 um, d 174.22 to 260.66 um, cpl 89
+* to 103.4 fF.
+*
+* Made from EM solves with Palace of the drawn cells inside a ground frame. Not compared with silicon.
+*
+* The metals, the vias, the oxide and the passivation have the values of SG13G2. The silicon is taken as 0.025 S/m (4
+* kOhm cm) and 287.29 um thick, 300 um with the layers on it. IHP has confirmed none of these for the interposer.
+*
+* The stackups under ../../palace and ../../openems have 250 um of silicon and a flat passivation. For 250 um and
+* metal on the backside the model gives 0.1 to 0.8 % less inductance, more on larger coils. This was calculated, not
+* solved.
+*
+* The limits were set before the check. They were checked on the coils of the fit and on coils that the fit never saw:
+* inductor2, w 6.73 to 19.59 um, d 164.13 to 394.77 um; inductor3, w 6.5 to 18.9 um, d 177.44 to 317.66 um.
+*
+* The model holds only inside the sizes solved.
+*
+* The cell does not draw the ground frame. In the solves it is 100 um from the winding at three sides and 36 um from
+* it at the side of the pins. L includes the return path through it, so another ground around the coil gives another
+* L. R is the resistance of the coil only.
+*
+* Xyce reads the file too, but it refuses nothing: not a size out of range, not m, not a missing cpl.
+*
+* coil_k0 sets the coupling of the two halves. In inductor2 it is not fitted: it is held at 4.18, from a calculation,
+* since this cell has no tap to see it.
+*
+* The silicon capacitance goes with the power 0.15 of the fill ratio, from a calculation of charged rings, which it
+* follows within 3.4 %.
+*
+* Three coefficients sit at the edge of their range (coil_wx of both cells, coil_o1) and four are poorly determined
+* (coil_r2 of both cells, coil_k0 of inductor3, coil_o2). They have no meaning of their own.
+*
+* The coupling factor of the two halves of inductor3 is off by up to 0.042, its common mode by up to 12 %.
+*
+* When a fit coil was left out of the fit in turn, three values came out over their limit: Q of inductor2 w 20, s 5, d
+* 400 by 5.61 and 5.64 % (limit 5), its resonance by 3.03 % (limit 3), and Q of inductor3 w 20, s 2.1, d 174.22 by
+* 5.34 % (limit 5).
+*
+* The errors of the EM solves were estimated from solves with three mesh sizes; that is the error rule named below.
+*
+* One test of the error rule of the EM solves failed: 1 of 16 points, the inductance of inductor3 w 6, s 2.1, d 80 at
+* 1.42 GHz, by 0.034 % where the rule allowed 0.031 %.
+*
+* A later test of that rule failed at 10 GHz, on inductor3 w 10, s 2.1, d 150: the resistance moved by up to 1.00 %
+* where the rule allowed 0.71 %, and for the inductance of each half the rule gave no bound.
+*
+* A comparison with an independent calculation on another coil failed: the inductances were 0.83 % apart where the
+* errors allowed 0.78 %. That test stays failed.
+*
+* Its cause was found in the independent calculation: a small leak to ground in its equations explains about 4.7 of
+* the 6.8 pH, and the rest lies inside the errors.
+*
+* This compares two calculations with each other, not with silicon.
+*
+* Assumed values, all parameters of the subcircuits: TopMetal2 11.0 and TopMetal1 18.0 mOhm per square, 1.10 Ohm per
+* via cut, silicon 0.025 S/m, metal on the backside 1 mOhm per square, no width change (dw, in um). The values hold at
+* 27 C, the default tnom of ngspice. Resistance goes up by 0.38 % per degree in TopMetal2 and 0.37 % in TopMetal1; for
+* the vias the value of TopMetal2 is taken. Nothing else changes with temperature.
+*
+
+.subckt inductor2 la lb w=20u s=2.1u d=300u nr_r=3 back=0 cpl=0 m=1 rs2=0.011001100110011002 rs1=0.01798561151079137 rcut=1.0998377739283456 dw=0.0 sig=0.025 rsb=0.001
+.param coil_w1={w*1e6} coil_s1={s*1e6} coil_d1={d*1e6}
+.param coil_size_ok={((coil_w1 > 5.999) ? 1 : 0)*((coil_w1 < 20.001) ? 1 : 0)*((coil_s1 > 2.099) ? 1 : 0)*((coil_s1 < 5.001) ? 1 : 0)*((coil_d1 < 400.001) ? 1 : 0)*((coil_d1 > ((coil_w1/1.41421356+coil_s1*0.9143)*2+2*coil_s1+4*coil_w1)*2.41421356-0.2) ? 1 : 0)*((nr_r > 2.999) ? 1 : 0)*((nr_r < 3.001) ? 1 : 0)}
+Rcoil_size_outside_the_checked_range la lb {1e15/coil_size_ok}
+.param coil_back_ok={((back == 0) ? 1 : 0)+((back == 1) ? 1 : 0)+((back == 2) ? 1 : 0)*((cpl > 0) ? 1 : 0)*((cpl < 1e-11) ? 1 : 0)}
+Rcoil_back_is_0_1_or_2_and_2_needs_cpl la lb {1e15/coil_back_ok}
+.param coil_m_ok={((m > 0.999) ? 1 : 0)*((m < 1.001) ? 1 : 0)}
+Rcoil_takes_no_m_write_one_line_per_coil la lb {1e15/coil_m_ok}
+.param coil_hox=7.8103 coil_tm=3.0 coil_tm1=2.0 coil_hv=2.8 coil_hs=296.59999999999997 coil_eox=3.630216998e-17 coil_esi=1.0536483482000002e-16 coil_fp_i2=0.3527 coil_fq_i2=-0.1047 coil_fp_i3=0.3656 coil_fq_i3=-0.0995 coil_n=3
+.param coil_a0=0.6502568493462524
+.param coil_a1=0.9741472436754094
+.param coil_a2=0.0
+.param coil_a3=0.34253070197663793
+.param coil_r1=0.2920061956443781
+.param coil_r2=3.209385409043978
+.param coil_l1=0.20916444125545908
+.param coil_l2=0.2667572565073545
+.param coil_eg=0.0
+.param coil_er=0.0
+.param coil_ew=0.30726894051063286
+.param coil_k0=4.18
+.param coil_k1=1.0
+.param coil_wx=9.999999999999998
+.param coil_cc=0.2914053831007594
+.param coil_co=2.617044695147059
+.param coil_o1=9.999999999970013
+.param coil_o2=8.70971976117331
+.param coil_n1=2.841267305372105
+.param coil_n2=0.0
+.param coil_g1=3.454337079938249
+.param coil_g2=0.0
+.param coil_b0=3.2443091704442213
+.param coil_b1=0.7438487987286487
+.param coil_cuts={int(((w*1e6)+0.02)/1.96+0.001)}
+.param coil_we={(w*1e6)+dw}
+.param coil_xv={(w*1e6)/sqrt(2)+0.9143*(s*1e6)+0.02}
+.param coil_ring={coil_n*3.3137085*((d*1e6)+(w*1e6)+(coil_n-1)*((s*1e6)+(w*1e6)+0.01))}
+.param coil_arm={2*coil_xv+0.4142136*((w*1e6)+(s*1e6))-0.17805*(w*1e6)}
+.param coil_bv={1.96*coil_cuts-1.06}
+.param coil_gl={sqrt((rs1+rs2)*coil_bv/(w*1e6)/rcut)*coil_cuts}
+.param coil_eg_={exp(coil_gl)}
+.param coil_lap={(rs1+rs2)*((w*1e6)-coil_bv)/2/(w*1e6)+rs1*rs2/(rs1+rs2)*coil_bv/(w*1e6)+((rs1**2+rs2**2)*(coil_eg_+1/coil_eg_)/2+2*rs1*rs2)/((rs1+rs2)*coil_gl*(coil_eg_-1/coil_eg_)/2)*coil_bv/(w*1e6)}
+.param coil_lead={31+(coil_n-1)*((w*1e6)+(s*1e6))}
+.param coil_sa={coil_ring/2-0.0890274*4*coil_n*(w*1e6)-4*coil_xv-2*(w*1e6)-(coil_xv+(s*1e6)+2*(w*1e6))+coil_arm}
+.param coil_sb={coil_sa}
+.param coil_ta={coil_arm+coil_lead}
+.param coil_tb={coil_ta}
+.param coil_va={3}
+.param coil_vb={3}
+.param coil_ra2={rs2*coil_sa/coil_we+coil_va*coil_lap-0.15*rs2}
+.param coil_rb2={rs2*coil_sb/coil_we+coil_vb*coil_lap-0.15*rs2}
+.param coil_ra1={rs1*coil_ta/coil_we}
+.param coil_rb1={rs1*coil_tb/coil_we}
+.param coil_do={(d*1e6)+2*coil_n*(w*1e6)+2*(coil_n-1)*(s*1e6)}
+.param coil_da={((d*1e6)+coil_do)/2}
+.param coil_rho={(coil_do-(d*1e6))/(coil_do+(d*1e6))}
+.param coil_len={coil_n*3.3137085*coil_da}
+.param coil_sp0={6.7230079e-13*coil_n*coil_n*coil_da*(coil_a0+coil_a1*ln(1/coil_rho)+coil_a2*coil_rho*coil_rho)-coil_a3*2e-13*coil_len*ln(1+coil_tm/(w*1e6))}
+.param coil_ll={coil_lead+(w*1e6)/2}
+.param coil_xl={2*(coil_xv+(s*1e6)+1.5*(w*1e6))}
+.param coil_lls={2e-13*coil_ll*(ln(2*coil_ll/((w*1e6)+2))+0.5+0.2235*((w*1e6)+2)/coil_ll)}
+.param coil_llm={2e-13*coil_ll*(ln(coil_ll/(coil_xl)+sqrt(1+(coil_ll/(coil_xl))**2))-sqrt(1+((coil_xl)/coil_ll)**2)+(coil_xl)/coil_ll)}
+.param coil_ls={coil_lls}
+.param coil_lm={0-coil_llm}
+.param coil_amp={((w*1e6)/((w*1e6)+(s*1e6)))**coil_eg*(coil_rho/0.2)**coil_er}
+.param coil_lr1={coil_r1*rs2*coil_len/2/coil_we*coil_amp}
+.param coil_lr2={coil_r2*rs2*coil_len/2/coil_we*coil_amp}
+.param coil_ll1={coil_l1*1e-13*coil_len*coil_amp*((w*1e6)/20)**coil_ew}
+.param coil_ll2={coil_l2*1e-13*coil_len*coil_amp*((w*1e6)/20)**coil_ew}
+.param coil_lq={(coil_ll1+coil_ll2)*2/coil_sp0}
+.param coil_ku={1/max((1+coil_lq)/(coil_k0*coil_k1**(coil_rho-0.2))-coil_lq,1/60)}
+.param coil_ks={(coil_ku-1)/(coil_ku+1)}
+.param coil_lsp={coil_sp0/2/(1+coil_ks)}
+.param coil_lh={coil_lsp+coil_ls}
+.param coil_kh={(coil_ks*coil_lsp+coil_lm)/coil_lh}
+.param coil_met={min(back,1)}
+.param coil_flo={max(back-1,0)}
+.param coil_cb={1/(1+coil_b0*(coil_da/(2*coil_hs))**(0-coil_b1))}
+.param coil_ab={coil_cb*sqrt((1+coil_kh)/2)}
+.param coil_rlo={(1-coil_met)*1e9+coil_met*coil_lh*rsb/(6.2831853e-13*coil_hs)}
+.param coil_cox={coil_eox*coil_len*(coil_o1*(w*1e6)/coil_hox+coil_o2)}
+.param coil_csi={coil_esi*coil_do*coil_rho**0.15*((1-coil_met)*coil_n1*(coil_do/400)**coil_n2+coil_met*coil_g1*(coil_do/400)**coil_g2)}
+.param coil_gsi={coil_csi*sig/(coil_esi*1e6)}
+.param coil_wd={(1.5*(d*1e6)+6.5*(w*1e6)+5*(s*1e6))/(3*(d*1e6)+9*(w*1e6)+6*(s*1e6))}
+.param coil_wm={coil_wd/(coil_wd+(1-coil_wd)*coil_wx)}
+.param coil_wl={(1-coil_wm)/2}
+.param coil_ccp={coil_eox*(coil_cc*coil_len*coil_tm/(s*1e6)+coil_co*(coil_n-1)*(w*1e6)*(w*1e6)/coil_hv)}
+.param coil_rpl={(1-coil_flo)*1e-3+coil_flo*1e9}
+.param coil_cp={(1-coil_flo)*1e-15+coil_flo*cpl}
+.param coil_fs={max((coil_fp_i2+coil_fq_i2*ln(coil_do/300))*coil_flo,1e-9)}
+Ra2 la a1 {coil_ra2} tc1=3.8m
+Ra1 a1 a2 {coil_ra1} tc1=3.7m
+La a2 a3 {coil_lh}
+Ra3 a3 a4 {coil_lr1} tc1=3.8m
+La3 a3 a4 {coil_ll1}
+Ra4 a4 m {coil_lr2} tc1=3.8m
+La4 a4 m {coil_ll2}
+Rb2 m b1 {coil_rb2} tc1=3.8m
+Rb1 b1 b2 {coil_rb1} tc1=3.7m
+Lb b2 b3 {coil_lh}
+Rb3 b3 b4 {coil_lr1} tc1=3.8m
+Lb3 b3 b4 {coil_ll1}
+Rb4 b4 lb {coil_lr2} tc1=3.8m
+Lb4 b4 lb {coil_ll2}
+Ll lp 0 {coil_lh}
+Rl lp 0 {coil_rlo}
+Kab La Lb {coil_kh}
+Kal La Ll {coil_ab}
+Kbl Lb Ll {coil_ab}
+Cola la sla {coil_cox*coil_wl}
+Csla sla pl {coil_csi*coil_wl*(1-coil_fs)}
+Rsla sla pl {1/(coil_gsi*coil_wl*(1-coil_fs))}
+Cfla sla 0 {coil_csi*coil_wl*coil_fs}
+Rfla sla 0 {1/(coil_gsi*coil_wl*coil_fs)}
+Com m sm {coil_cox*coil_wm}
+Csm sm pl {coil_csi*coil_wm*(1-coil_fs)}
+Rsm sm pl {1/(coil_gsi*coil_wm*(1-coil_fs))}
+Cfm sm 0 {coil_csi*coil_wm*coil_fs}
+Rfm sm 0 {1/(coil_gsi*coil_wm*coil_fs)}
+Colb lb slb {coil_cox*coil_wl}
+Cslb slb pl {coil_csi*coil_wl*(1-coil_fs)}
+Rslb slb pl {1/(coil_gsi*coil_wl*(1-coil_fs))}
+Cflb slb 0 {coil_csi*coil_wl*coil_fs}
+Rflb slb 0 {1/(coil_gsi*coil_wl*coil_fs)}
+Cc la lb {coil_ccp}
+Rpl pl 0 {coil_rpl}
+Cpl pl 0 {coil_cp}
+.ends inductor2
+
+.subckt inductor3 la lb lc w=20u s=2.1u d=300u nr_r=2 back=0 cpl=0 m=1 rs2=0.011001100110011002 rs1=0.01798561151079137 rcut=1.0998377739283456 dw=0.0 sig=0.025 rsb=0.001
+.param coil_w1={w*1e6} coil_s1={s*1e6} coil_d1={d*1e6}
+.param coil_size_ok={((coil_w1 > 5.999) ? 1 : 0)*((coil_w1 < 20.001) ? 1 : 0)*((coil_s1 > 2.099) ? 1 : 0)*((coil_s1 < 5.001) ? 1 : 0)*((coil_d1 < 400.001) ? 1 : 0)*((coil_d1 > max(80,max((coil_w1/1.41421356+coil_s1*0.9143+coil_w1)*4.82842712,(coil_s1+1.0857*coil_w1)*4.82842712))-0.2) ? 1 : 0)*((nr_r > 1.999) ? 1 : 0)*((nr_r < 2.001) ? 1 : 0)}
+Rcoil_size_outside_the_checked_range la lb {1e15/coil_size_ok}
+.param coil_back_ok={((back == 0) ? 1 : 0)+((back == 1) ? 1 : 0)+((back == 2) ? 1 : 0)*((cpl > 0) ? 1 : 0)*((cpl < 1e-11) ? 1 : 0)}
+Rcoil_back_is_0_1_or_2_and_2_needs_cpl la lb {1e15/coil_back_ok}
+.param coil_m_ok={((m > 0.999) ? 1 : 0)*((m < 1.001) ? 1 : 0)}
+Rcoil_takes_no_m_write_one_line_per_coil la lb {1e15/coil_m_ok}
+.param coil_hox=7.8103 coil_tm=3.0 coil_tm1=2.0 coil_hv=2.8 coil_hs=296.59999999999997 coil_eox=3.630216998e-17 coil_esi=1.0536483482000002e-16 coil_fp_i2=0.3527 coil_fq_i2=-0.1047 coil_fp_i3=0.3656 coil_fq_i3=-0.0995 coil_n=2
+.param coil_a0=0.15431658171448115
+.param coil_a1=1.065510267053986
+.param coil_a2=0.0
+.param coil_a3=1.2581921550978983
+.param coil_r1=0.4698481074259029
+.param coil_r2=183.1919580131218
+.param coil_l1=0.21526281064326283
+.param coil_l2=0.8193856699938294
+.param coil_eg=-0.4001142707603414
+.param coil_er=0.19221248994880663
+.param coil_ew=0.0
+.param coil_k0=11.703459521251862
+.param coil_k1=1.0
+.param coil_wx=9.999999999999918
+.param coil_cc=0.18184085186807572
+.param coil_co=2.617044695147059
+.param coil_o1=9.999999999970013
+.param coil_o2=8.70971976117331
+.param coil_n1=2.841267305372105
+.param coil_n2=0.0
+.param coil_g1=3.454337079938249
+.param coil_g2=0.0
+.param coil_b0=3.2443091704442213
+.param coil_b1=0.7438487987286487
+.param coil_cuts={int(((w*1e6)+0.02)/1.96+0.001)}
+.param coil_we={(w*1e6)+dw}
+.param coil_xv={(w*1e6)/sqrt(2)+0.9143*(s*1e6)+0.02}
+.param coil_ring={coil_n*3.3137085*((d*1e6)+(w*1e6)+(coil_n-1)*((s*1e6)+(w*1e6)+0.01))}
+.param coil_arm={2*coil_xv+0.4142136*((w*1e6)+(s*1e6))-0.17805*(w*1e6)}
+.param coil_bv={1.96*coil_cuts-1.06}
+.param coil_gl={sqrt((rs1+rs2)*coil_bv/(w*1e6)/rcut)*coil_cuts}
+.param coil_eg_={exp(coil_gl)}
+.param coil_lap={(rs1+rs2)*((w*1e6)-coil_bv)/2/(w*1e6)+rs1*rs2/(rs1+rs2)*coil_bv/(w*1e6)+((rs1**2+rs2**2)*(coil_eg_+1/coil_eg_)/2+2*rs1*rs2)/((rs1+rs2)*coil_gl*(coil_eg_-1/coil_eg_)/2)*coil_bv/(w*1e6)}
+.param coil_lead={31+(coil_n-1)*((w*1e6)+(s*1e6))}
+.param coil_sa={coil_ring/2-0.0890274*4*coil_n*(w*1e6)-2*coil_xv-((s*1e6)+1.5*(w*1e6))+coil_arm}
+.param coil_sb={coil_sa-coil_arm-2*(w*1e6)}
+.param coil_ta={coil_lead}
+.param coil_tb={coil_lead+coil_arm}
+.param coil_va={1}
+.param coil_vb={3}
+.param coil_ra2={rs2*coil_sa/coil_we+coil_va*coil_lap-0.15*rs2}
+.param coil_rb2={rs2*coil_sb/coil_we+coil_vb*coil_lap-0.15*rs2}
+.param coil_ra1={rs1*coil_ta/coil_we}
+.param coil_rb1={rs1*coil_tb/coil_we}
+.param coil_rt={rs2*31/coil_we}
+.param coil_do={(d*1e6)+2*coil_n*(w*1e6)+2*(coil_n-1)*(s*1e6)}
+.param coil_da={((d*1e6)+coil_do)/2}
+.param coil_rho={(coil_do-(d*1e6))/(coil_do+(d*1e6))}
+.param coil_len={coil_n*3.3137085*coil_da}
+.param coil_sp0={6.7230079e-13*coil_n*coil_n*coil_da*(coil_a0+coil_a1*ln(1/coil_rho)+coil_a2*coil_rho*coil_rho)-coil_a3*2e-13*coil_len*ln(1+coil_tm/(w*1e6))}
+.param coil_ll={coil_lead+(w*1e6)/2}
+.param coil_xl={2*((w*1e6)+(s*1e6))}
+.param coil_lls={2e-13*coil_ll*(ln(2*coil_ll/((w*1e6)+2))+0.5+0.2235*((w*1e6)+2)/coil_ll)}
+.param coil_llm={2e-13*coil_ll*(ln(coil_ll/(coil_xl)+sqrt(1+(coil_ll/(coil_xl))**2))-sqrt(1+((coil_xl)/coil_ll)**2)+(coil_xl)/coil_ll)}
+.param coil_lt={31+(w*1e6)/2}
+.param coil_dl={coil_ll-coil_lt}
+.param coil_xt={sqrt((coil_xl/2)**2+(coil_tm/2+coil_hv+coil_tm1/2)**2)}
+.param coil_tap={2e-13*coil_lt*(ln(2*coil_lt/((w*1e6)+coil_tm))+0.5+0.2235*((w*1e6)+coil_tm)/coil_lt)-2e-13*coil_ll*(ln(coil_ll/(coil_xt)+sqrt(1+(coil_ll/(coil_xt))**2))-sqrt(1+((coil_xt)/coil_ll)**2)+(coil_xt)/coil_ll)-2e-13*coil_lt*(ln(coil_lt/(coil_xt)+sqrt(1+(coil_lt/(coil_xt))**2))-sqrt(1+((coil_xt)/coil_lt)**2)+(coil_xt)/coil_lt)+2e-13*coil_dl*(ln(coil_dl/(coil_xt)+sqrt(1+(coil_dl/(coil_xt))**2))-sqrt(1+((coil_xt)/coil_dl)**2)+(coil_xt)/coil_dl)}
+.param coil_ls={coil_lls+coil_tap}
+.param coil_lm={0-coil_llm-coil_tap}
+.param coil_amp={((w*1e6)/((w*1e6)+(s*1e6)))**coil_eg*(coil_rho/0.2)**coil_er}
+.param coil_lr1={coil_r1*rs2*coil_len/2/coil_we*coil_amp}
+.param coil_lr2={coil_r2*rs2*coil_len/2/coil_we*coil_amp}
+.param coil_ll1={coil_l1*1e-13*coil_len*coil_amp*((w*1e6)/20)**coil_ew}
+.param coil_ll2={coil_l2*1e-13*coil_len*coil_amp*((w*1e6)/20)**coil_ew}
+.param coil_ku={coil_k0*coil_k1**(coil_rho-0.2)}
+.param coil_ks={(coil_ku-1)/(coil_ku+1)}
+.param coil_lsp={coil_sp0/2/(1+coil_ks)}
+.param coil_lh={coil_lsp+coil_ls}
+.param coil_kh={(coil_ks*coil_lsp+coil_lm)/coil_lh}
+.param coil_met={min(back,1)}
+.param coil_flo={max(back-1,0)}
+.param coil_cb={1/(1+coil_b0*(coil_da/(2*coil_hs))**(0-coil_b1))}
+.param coil_ab={coil_cb*sqrt((1+coil_kh)/2)}
+.param coil_rlo={(1-coil_met)*1e9+coil_met*coil_lh*rsb/(6.2831853e-13*coil_hs)}
+.param coil_cox={coil_eox*coil_len*(coil_o1*(w*1e6)/coil_hox+coil_o2)}
+.param coil_csi={coil_esi*coil_do*coil_rho**0.15*((1-coil_met)*coil_n1*(coil_do/400)**coil_n2+coil_met*coil_g1*(coil_do/400)**coil_g2)}
+.param coil_gsi={coil_csi*sig/(coil_esi*1e6)}
+.param coil_wd={((d*1e6)+3*(w*1e6)+2*(s*1e6))/(2*(d*1e6)+4*(w*1e6)+2*(s*1e6))}
+.param coil_wm={coil_wd/(coil_wd+(1-coil_wd)*coil_wx)}
+.param coil_wl={(1-coil_wm)/2}
+.param coil_ccp={coil_eox*(coil_cc*coil_len*coil_tm/(s*1e6)+coil_co*(coil_n-1)*(w*1e6)*(w*1e6)/coil_hv)}
+.param coil_rpl={(1-coil_flo)*1e-3+coil_flo*1e9}
+.param coil_cp={(1-coil_flo)*1e-15+coil_flo*cpl}
+.param coil_fs={max((coil_fp_i3+coil_fq_i3*ln(coil_do/300))*coil_flo,1e-9)}
+Ra2 la a1 {coil_ra2} tc1=3.8m
+Ra1 a1 a2 {coil_ra1} tc1=3.7m
+La a2 a3 {coil_lh}
+Ra3 a3 a4 {coil_lr1} tc1=3.8m
+La3 a3 a4 {coil_ll1}
+Ra4 a4 m {coil_lr2} tc1=3.8m
+La4 a4 m {coil_ll2}
+Rb2 m b1 {coil_rb2} tc1=3.8m
+Rb1 b1 b2 {coil_rb1} tc1=3.7m
+Lb b2 b3 {coil_lh}
+Rb3 b3 b4 {coil_lr1} tc1=3.8m
+Lb3 b3 b4 {coil_ll1}
+Rb4 b4 lb {coil_lr2} tc1=3.8m
+Lb4 b4 lb {coil_ll2}
+Ll lp 0 {coil_lh}
+Rl lp 0 {coil_rlo}
+Kab La Lb {coil_kh}
+Kal La Ll {coil_ab}
+Kbl Lb Ll {coil_ab}
+Cola la sla {coil_cox*coil_wl}
+Csla sla pl {coil_csi*coil_wl*(1-coil_fs)}
+Rsla sla pl {1/(coil_gsi*coil_wl*(1-coil_fs))}
+Cfla sla 0 {coil_csi*coil_wl*coil_fs}
+Rfla sla 0 {1/(coil_gsi*coil_wl*coil_fs)}
+Com m sm {coil_cox*coil_wm}
+Csm sm pl {coil_csi*coil_wm*(1-coil_fs)}
+Rsm sm pl {1/(coil_gsi*coil_wm*(1-coil_fs))}
+Cfm sm 0 {coil_csi*coil_wm*coil_fs}
+Rfm sm 0 {1/(coil_gsi*coil_wm*coil_fs)}
+Colb lb slb {coil_cox*coil_wl}
+Cslb slb pl {coil_csi*coil_wl*(1-coil_fs)}
+Rslb slb pl {1/(coil_gsi*coil_wl*(1-coil_fs))}
+Cflb slb 0 {coil_csi*coil_wl*coil_fs}
+Rflb slb 0 {1/(coil_gsi*coil_wl*coil_fs)}
+Cc la lb {coil_ccp}
+Rpl pl 0 {coil_rpl}
+Cpl pl 0 {coil_cp}
+Rt m lc {coil_rt} tc1=3.8m
+.ends inductor3
