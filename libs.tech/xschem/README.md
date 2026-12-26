@@ -16,18 +16,24 @@ procedure this PDK does not have. The size is checked by `cmim_refusal`
 | `intm4tm2_pr/tfr.sym` | Thin film resistor, pins `PLUS`, `MINUS`. Netlists as `X<name> <PLUS> <MINUS> tfr w=<w> l=<l>`. Template defaults `w=2.5e-6`, `l=3.5e-6`. |
 
 Lengths are in metres and `nr_r` is a count. The model of `tfr` is
-`../ngspice/models/resistors_mod.lib`. This PDK has no simulation model for
-`inductor2` and `inductor3` yet, so ngspice stops at their lines unless the
-testbench brings a subcircuit of that name. The inductor symbols have no
+`../ngspice/models/resistors_mod.lib`. The models of
+`inductor2` and `inductor3` are in `../ngspice/models/inductors_mod.lib`. They hold for
+`w` 6 to 20 um, `s` 2.1 to 5 um and `d` up to 400 um, with `nr_r` 3 for `inductor2` and 2 for
+`inductor3`. The symbols start with `w` 2 um and `inductor2` with `nr_r` 2, so ngspice stops
+until these are set. The symbols write no `back` and no `cpl`, also when the instance has them,
+and the model then takes no metal on the backside. To simulate with that metal, write the line
+of the coil by hand in a code block (see `../ngspice/README.md`). The inductor symbols have no
 substrate pin: the interposer has no substrate terminal.
 
 ## Usage
 
 Add the library to `XSCHEM_LIBRARY_PATH` (or reference the symbol by path)
-and include the simulation model in the testbench:
+and include the models of the devices you use in the testbench:
 
 ```spice
 .lib /path/to/libs.tech/ngspice/models/cornerCAP.lib cap_typ
+.include /path/to/libs.tech/ngspice/models/resistors_mod.lib
+.include /path/to/libs.tech/ngspice/models/inductors_mod.lib
 ```
 
 Pin order is part of the contract: `c0` = PLUS (top plate, TopMetal1 side)

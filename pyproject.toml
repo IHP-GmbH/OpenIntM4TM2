@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "intm4tm2"
-version = "0.23.0"
+version = "0.24.0"
 description = "KLayout PDK and assembly tooling for the IHP 130-nm IntM4TM2 aluminium BEOL interposer."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -60,12 +60,13 @@ markers = [
 # In the host tiers the tool cases are deselected, and a sibling case either
 # finds its sibling or fails. The image tier (T2) runs the tool cases, and the
 # runtime image carries libngspice for co-simulation but not the ngspice CLI
-# or xschem, so the CMIM and tfr model cases and the netlists of the device
+# or xschem, so the CMIM, tfr and inductor model cases and the netlists of the device
 # symbols skip there; the host tier still runs them.
 [tool.tierrun]
 declared-skips = [
     {reason = "ngspice not on PATH", nodeid = "test_cmim_model.py::", tiers = ["T2"]},
     {reason = "ngspice not on PATH", nodeid = "test_device_values.py::test_the_ngspice_model_gives_the_same_resistance", tiers = ["T2"]},
+    {reason = "ngspice not on PATH", nodeid = "test_inductor_model.py::", tiers = ["T2"]},
     {reason = "xschem binary not on PATH", nodeid = "test_cmim_symbol.py::test_cap_cmim_symbol_netlists", tiers = ["T2"]},
     {reason = "xschem binary not on PATH", nodeid = "test_device_symbols.py::", tiers = ["T2"]},
 ]

@@ -1,0 +1,375 @@
+{
+ "_": "What the models of inductors_mod.lib were checked for, by size and backside case. Written with the library; read by ../inductor_line.py.",
+ "checked_up_to_ghz": 1.42,
+ "sizes": {
+  "inductor2": {
+   "nr_r": 3,
+   "w": [
+    6,
+    20
+   ],
+   "s": [
+    2.1,
+    5.0
+   ],
+   "d_floor": 0,
+   "d_max": 400
+  },
+  "inductor3": {
+   "nr_r": 2,
+   "w": [
+    6,
+    20
+   ],
+   "s": [
+    2.1,
+    5.0
+   ],
+   "d_floor": 80,
+   "d_max": 400
+  }
+ },
+ "not_connected": {
+  "inductor2": {
+   "w": [
+    6.73,
+    20.0
+   ],
+   "s": [
+    2.1,
+    4.93
+   ],
+   "d": [
+    164.13,
+    394.77
+   ],
+   "cpl_fF": [
+    84.2,
+    137.1
+   ]
+  },
+  "inductor3": {
+   "w": [
+    6.5,
+    20.0
+   ],
+   "s": [
+    2.1,
+    3.5
+   ],
+   "d": [
+    174.22,
+    260.66
+   ],
+   "cpl_fF": [
+    89.0,
+    103.4
+   ]
+  }
+ },
+ "names": {
+  "R_10mhz": "resistance at 10 MHz",
+  "L_max": "inductance",
+  "half_L": "half inductance",
+  "Q": "Q",
+  "f_res": "resonance"
+ },
+ "cases": {
+  "none": "no metal on the backside",
+  "grounded": "metal grounded",
+  "not_connected": "metal not connected"
+ },
+ "not_claimed": {
+  "R_10mhz": "resistance at 10 MHz",
+  "L_max": "inductance",
+  "Q": "Q at any frequency",
+  "f_res": "resonance",
+  "half_L": "half inductance",
+  "k": "coupling of the two halves",
+  "common_mode": "common mode",
+  "dL_0.1GHz": "how the inductance changes between two backside cases",
+  "dL_1.42GHz": "how the inductance changes between two backside cases",
+  "half_Q": "Q and resistance of one half"
+ },
+ "coils_not_in_the_fit": {
+  "inductor2": {
+   "w": [
+    6.73,
+    19.59
+   ],
+   "d": [
+    164.13,
+    394.77
+   ]
+  },
+  "inductor3": {
+   "w": [
+    6.5,
+    18.9
+   ],
+   "d": [
+    177.44,
+    317.66
+   ]
+  }
+ },
+ "connection": {
+  "grounded": "\"Metal grounded\" means: connected to the ground of the coil's ports by two posts through the silicon at the ends of the frame's lower bar, as in the solves. This PDK has no device for such posts. Connected in another way, the accuracy is not claimed: L can be up to about 2 % higher than the model gives. This was calculated, not solved.",
+  "not_connected": "\"Metal not connected\": the model gives L 0.2 to 2.2 % too low on all ten coils solved, because it includes the loop of the two posts that ground the metal in the other case."
+ },
+ "reference": "Not compared with silicon. The EM solves have a ground frame around the coil, which L includes, and material values that IHP has not confirmed for the interposer.",
+ "claims": {
+  "inductor2": {
+   "none": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": null,
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "Q": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": false,
+     "cut": null,
+     "limit": "3 %, where it is below 12.5 GHz"
+    }
+   },
+   "grounded": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": {
+      "variable": "w",
+      "side": "at least",
+      "um": 6.73
+     },
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "Q": {
+     "claimed": false,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": true,
+     "cut": {
+      "variable": "d",
+      "side": "at most",
+      "um": 301.15
+     },
+     "limit": "3 %, where it is below 12.5 GHz"
+    },
+    "dL_0.1GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_1.42GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    }
+   },
+   "not_connected": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": null,
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "Q": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": false,
+     "cut": null,
+     "limit": "3 %, where it is below 12.5 GHz"
+    },
+    "dL_0.1GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_1.42GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    }
+   }
+  },
+  "inductor3": {
+   "none": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": null,
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "half_L": {
+     "claimed": true,
+     "cut": {
+      "variable": "w",
+      "side": "at most",
+      "um": 18.9
+     },
+     "limit": "5 %"
+    },
+    "Q": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": false,
+     "cut": null,
+     "limit": "3 %, where it is below 12.5 GHz"
+    },
+    "k": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "common_mode": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "half_Q": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    }
+   },
+   "grounded": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": null,
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "half_L": {
+     "claimed": true,
+     "cut": {
+      "variable": "w",
+      "side": "at most",
+      "um": 18.9
+     },
+     "limit": "5 %"
+    },
+    "Q": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": false,
+     "cut": null,
+     "limit": "3 %, where it is below 12.5 GHz"
+    },
+    "k": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "common_mode": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_0.1GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_1.42GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "half_Q": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    }
+   },
+   "not_connected": {
+    "R_10mhz": {
+     "claimed": true,
+     "cut": null,
+     "limit": "2 % or 20 mOhm, whichever is larger"
+    },
+    "L_max": {
+     "claimed": true,
+     "cut": null,
+     "limit": "3 % or 15 pH, whichever is larger"
+    },
+    "half_L": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %"
+    },
+    "Q": {
+     "claimed": true,
+     "cut": null,
+     "limit": "5 %, up to 1.42 GHz"
+    },
+    "f_res": {
+     "claimed": false,
+     "cut": null,
+     "limit": "3 %, where it is below 12.5 GHz"
+    },
+    "k": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "common_mode": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_0.1GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "dL_1.42GHz": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    },
+    "half_Q": {
+     "claimed": false,
+     "cut": null,
+     "limit": null
+    }
+   }
+  }
+ }
+}
