@@ -55,6 +55,10 @@ end
 # and only once for devices that look alike, so no result may depend on where
 # the device is.
 module PassiveShapes
+  # The leads of a coil and their pins reach the edge of the marker, the turns
+  # stay 30 um inside it. A terminal is where a lead crosses a line this far inside
+  # the marker, so a wire or a via on the pin may reach into the marker.
+  RIM_UM = 2.0
   # The PCell draws each turn this much further out than w + s.
   STAGGER_UM = 0.01
   # Widths and spaces of one coil may differ by this.
@@ -138,15 +142,23 @@ class CoilDrawing
   # The path follows the PCell's outline within 0.02 um, for its rounding to the grid.
   TOLERANCE_UM = 0.05
   GRID_UM = 0.005
-  # Where the cell has the line 2 um inside its marker, and the first turn
-  LINE_Y_UM = 2.0
+  # tan 22.5 degrees with the digits the PCell uses, for its rounding to the grid
+  TAN_22_5 = 0.4143
+  # In the cell's coordinates: the line inside the marker, and the first turn
+  LINE_Y_UM = PassiveShapes::RIM_UM
   TURNS_Y_UM = 30.0
   # A wire that ends on a pin may be wider than the lead. Its round end reaches
   # half its width into the marker, 15 um for the widest metal without slits.
   # The turns are as far again, and what joins two leads here is found before.
   WIRE_Y_UM = 15.0
-  # TopVia2 cuts and the pitch of an array of them
+  # The pitch of an array of TopVia2 cuts, and what the PCell adds to w to count
+  # them. k cuts in a row need 1.96 k - 0.06 of width, and 0.04 more because a
+  # crossing may place them 0.03 off the middle: w + 0.02 must hold k pitches.
   CUT_PITCH_UM = 1.96
+  CUT_ROOM_UM = 0.02
+  # The part of a step by which a value may miss the next one and still count as
+  # it, for the last digits only: epsilon1 of the PCells
+  EPSILON = 0.001
 
   def initialize(name, sizes)
     @w, @s, @d, @turns = sizes.values_at('w', 's', 'd', 'nr_r')
@@ -167,7 +179,7 @@ class CoilDrawing
   private
 
   def grid(um)
-    (um / GRID_UM + 0.001).floor * GRID_UM
+    (um / GRID_UM + EPSILON).floor * GRID_UM
   end
 
   # Turn i, 0 the inner one: half the length of a flat, half the distance
@@ -179,7 +191,7 @@ class CoilDrawing
 
   # From LA (side -1) or LB (side 1) through the turns to the middle of the outer one
   def half(side)
-    via_x = grid(@w / Math.sqrt(2) + @s / 2) + grid(@s * 0.4143) + 2 * PassiveShapes::STAGGER_UM
+    via_x = grid(@w / Math.sqrt(2) + @s / 2) + grid(@s * TAN_22_5) + 2 * PassiveShapes::STAGGER_UM
     lead_x = if @turns > 2 then via_x + @s + 1.5 * @w
              elsif @tap then @w + @s
              else (@w + @s) / 2
@@ -250,7 +262,7 @@ class CoilDrawing
       drawn = ((drawn + pads) & core).merged
       (metal - drawn.sized(slack) - wires).is_empty? && (drawn.sized(-slack) - metal).is_empty?
     end
-    cuts = ((@w + 0.02) / CUT_PITCH_UM + 0.001).floor**2
+    cuts = ((@w + CUT_ROOM_UM) / CUT_PITCH_UM + EPSILON).floor**2
     same_metal && vias.count == cuts * landings.size &&
       landings.all? { |landing| vias.inside(landing).count == cuts }
   end

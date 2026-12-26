@@ -34,6 +34,9 @@ import math
 import os
 
 GRID_NM = 5
+# From here on a float no longer holds every nm, so a size on the grid cannot be
+# told from one off it. Both are refused as off the grid.
+_FIRST_COARSE_NM = 2 ** 53
 
 RULES_FILE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.realpath(__file__)), '..', '..', '..',
@@ -56,7 +59,7 @@ def _rules(path):
 
 
 def _on_grid(um):
-    if not math.isfinite(um):
+    if not abs(um * 1000) < _FIRST_COARSE_NM:  # nor is nan
         return False
     nm = int(round(um * 1000))
     return abs(um * 1000 - nm) <= 1e-3 and nm % GRID_NM == 0

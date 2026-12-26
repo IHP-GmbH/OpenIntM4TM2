@@ -171,8 +171,12 @@ CLEAN |= {
     "five_turns": coil(nr_r=5, d=150.0),
     "four_turns_tap": coil("inductor3", nr_r=4, d=160.0),
     "wide_track": coil(w=29.99, s=5.0, d=270.0),
+    # The smallest width with two cuts in a row.
+    "two_cuts_in_a_row": coil(w=3.9),
     "long_film": film(w=2.5, l=100.0),
     "wide_film": film(w=20.0, l=3.5),
+    # The width that leaves the contacts the most room at the sides, 0.275 um.
+    "film_with_room_beside_the_contacts": film(w=19.595),
     "film_on_metal5": film(topMetalTerminals="nil"),
     # A net of its own that crosses inside the coil and touches nothing.
     "foreign_wire": coil(add=[(TM2, (-10, 80, 10, 90))]),
@@ -211,6 +215,9 @@ VIA_22 = (TV2, (22.5, 32.5, 23.4, 33.4))
 # A 3 x 3 array, as the PCell draws it for w 6
 VIAS_AT = [(TV2, (x, y, x + 0.9, y + 0.9)) for x in (-6.91, -4.95, -2.99) for y in (30.59, 32.55, 34.51)]
 LEADS_JOINED = (TM1, (-12, 10, 12, 13))
+
+# A row of contacts across a film 5 um wide
+ROW_X = [0.15 + 0.41 * i for i in range(12)]
 
 # The metal is wrong, the netlist is right: what the log says, and the device.
 LAYOUT_FAULTS = {
@@ -258,6 +265,11 @@ LAYOUT_FAULTS = {
     "film_two_rows": (ROWS_DEEP, film(contactRows=2)),
     "film_most_rows": (ROWS_DEEP, film(contactRows=99)),
     "film_gap_in_the_contacts": (FILM, film(w=20.0, cut=[(VIA4, (0.5, -1, 19.5, 21))])),
+    # One row, 0.305 um from the end instead of 0.1: the film is shorter than its l
+    # by less than the depth of a second row.
+    "film_contacts_off_the_end": (FILM, film(
+        cut=[(VIA4, (-1, 0, 6, 0.3))],
+        add=[(M5, (0, 0, 5, 0.8))] + [(VIA4, (x, 0.305, x + 0.19, 0.495)) for x in ROW_X])),
     "film_contacts_inside": (FILM, film(
         cut=[(VIA4, (-1, -1, 6, 21)), (M5, (-1, 0.5, 6, 19.5))],
         add=[(M5, (0, -0.2, 0.5, 9.3)), (M5, (0, 8.6, 5, 9.3)), (M5, (0, 10.7, 0.5, 20.2)), (M5, (0, 10.7, 5, 11.4))]
