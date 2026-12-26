@@ -28,6 +28,7 @@
   the cell draws, with a text of the terminal's name inside.
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -127,6 +128,10 @@ CELLS = {
                    "LC": (TOPMETAL2_PIN, (-10000, -1000, 10000, 1000))}),
 }
 
+# Widths in um: the smallest, just below and at a step in the number of Via4 and
+# of TopVia1 cuts, one in between and the largest.
+TFR_WIDTHS = [2.5, 2.785, 2.79, 2.935, 2.94, 8.17, 20]
+
 SCRIPT = textwrap.dedent("""\
     import json
     import sys
@@ -165,6 +170,7 @@ def drawn(tmp_path_factory):
     env.pop("KLAYOUT_LYP_FILE", None)
     request = {key: (cell["pcell"], cell["args"]) for key, cell in CELLS.items()}
     request |= {f"{cell}_wrong_switch": (cell, {"topMetalTerminals": "true"}) for cell in ("cmim", "tfr")}
+    request |= {f"tfr_{w}_wide": ("tfr", {**CELLS["tfr"]["args"], "w": f"{w}u"}) for w in TFR_WIDTHS}
     result = subprocess.run(
         [sys.executable, "-c", SCRIPT, str(PYTHON_DIR), json.dumps(request)],
         capture_output=True, text=True, env=env, timeout=120)
@@ -243,3 +249,17 @@ def test_the_switch_adds_only_what_leads_up(drawn):
 @pytest.mark.parametrize("cell", ["cmim", "tfr"])
 def test_a_switch_that_is_neither_draws_nothing(drawn, cell):
     assert drawn[f"{cell}_wrong_switch"] == {"shapes": [], "texts": []}
+
+
+@pytest.mark.parametrize("w", TFR_WIDTHS)
+def test_the_contact_resistance_of_the_tfr_counts_what_is_drawn(drawn, w):
+    # Loaded by its path, as a tool outside KLayout loads it.
+    spec = importlib.util.spec_from_file_location("tfr_limits", PYTHON_DIR / "intm4tm2_pycell_lib/ihp/tfr_limits.py")
+    limits = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(limits)
+    cell = drawn[f"tfr_{w}_wide"]
+    via4, topvia1, inside, bar = limits.contact_geometry(w)
+    assert (len(_boxes(cell, VIA4)), len(_boxes(cell, TOPVIA1))) == (2 * via4, 2 * topvia1)
+    _, bottom, _, top = min(_boxes(cell, VIA4), key=lambda box: box[1])
+    assert (bottom + top) / 2 == pytest.approx(inside * 1000)
+    assert _pins(cell, TOPMETAL1_PIN, "PLUS") == [(0, pytest.approx(-bar * 1000), w * 1000, 0)]

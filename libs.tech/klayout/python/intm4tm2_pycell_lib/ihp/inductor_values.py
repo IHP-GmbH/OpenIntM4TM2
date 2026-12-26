@@ -1,5 +1,6 @@
 """Low-frequency inductance and DC resistance of the inductor2 and inductor3
-spiral inductors between LA and LB, calculated from the drawn geometry.
+spiral inductors between LA and LB, and the DC resistance of the three legs of
+an inductor3, calculated from the drawn geometry.
 
 The coil is one path of straight conductors along the middle of the drawn
 tracks: the leads, the octagonal turns, the crossings and the via arrays. The
@@ -19,6 +20,9 @@ import math
 GRID_UM = 0.005
 _EPSILON = 0.001
 _STAGGER = 0.01  # each turn is drawn this much further out than w + s
+# y of the lower edge of the outer turn, and of the end of the leads.
+_OUTER_EDGE = 30
+_LEAD_START = -1.0
 
 # Middle and thickness of the two metals, from the EM stackups of this PDK.
 Z_TM1, T_TM1 = 4.0103, 2.0
@@ -52,7 +56,7 @@ def _half(w, s, d, turns, centre_tap):
         the bottom track, all at the middle of the track of turn i."""
         di = d + 2 * i * (pitch + _STAGGER)
         flat = (di + w) / (2 * var)
-        bottom = 30 + (turns - 1 - i) * pitch + w / 2
+        bottom = _OUTER_EDGE + (turns - 1 - i) * pitch + w / 2
         return flat, (di + w) / 2, bottom
 
     if turns <= 2:
@@ -64,7 +68,7 @@ def _half(w, s, d, turns, centre_tap):
     def path(side):
         """side -1 starts at LA on the left, +1 at LB on the right."""
         parts = []
-        at = [side * x_lead, -1.0, lead_metal]
+        at = [side * x_lead, _LEAD_START, lead_metal]
 
         def go(x, y):
             if (x, y) != (at[0], at[1]):
@@ -115,8 +119,9 @@ def _half(w, s, d, turns, centre_tap):
     return path
 
 
-def conductors(cell, w, s, d, turns):
-    """The path from LA to LB as (layer, (x, y, z), (x, y, z))."""
+def _path_halves(cell, w, s, d, turns):
+    """The path from LA to the middle of the outer turn and from there to LB,
+    each as a list of (layer, (x, y, z), (x, y, z))."""
     path = _half(w, s, d, turns, cell == 'inductor3')
     z = {'TM1': Z_TM1, 'TM2': Z_TM2}
 
@@ -130,6 +135,12 @@ def conductors(cell, w, s, d, turns):
 
     there = [solid(part, False) for part in path(-1)]
     back = [solid(part, True) for part in reversed(path(1))]
+    return there, back
+
+
+def conductors(cell, w, s, d, turns):
+    """The path from LA to LB as (layer, (x, y, z), (x, y, z))."""
+    there, back = _path_halves(cell, w, s, d, turns)
     return there + back
 
 
@@ -231,10 +242,8 @@ def inductance(cell, w_um, s_um, d_um, nr_r):
     return total * _MU0_4PI
 
 
-def resistance(cell, w_um, s_um, d_um, nr_r):
-    """DC resistance between LA and LB in Ohm."""
-    w, s, d, turns = float(w_um), float(s_um), float(d_um), int(float(nr_r))
-    path = conductors(cell, w, s, d, turns)
+def _path_resistance(path, w):
+    """DC resistance in Ohm of a list of conductors, one after the other."""
     bend = _bend()
     total = 0.0
     for i, (layer, a, b) in enumerate(path):
@@ -248,6 +257,12 @@ def resistance(cell, w_um, s_um, d_um, nr_r):
             if abs(cos - math.sqrt(0.5)) < 0.05:
                 total += SHEET[layer] * bend
     return total
+
+
+def resistance(cell, w_um, s_um, d_um, nr_r):
+    """DC resistance between LA and LB in Ohm."""
+    w, s, d, turns = float(w_um), float(s_um), float(d_um), int(float(nr_r))
+    return _path_resistance(conductors(cell, w, s, d, turns), w)
 
 
 # A row of the technology package names a function that takes the row's
@@ -268,3 +283,26 @@ def inductor3_inductance(w_um, s_um, d_um, nr_r):
 def inductor3_resistance(w_um, s_um, d_um, nr_r):
     """Between LA and LB, with nothing connected to LC."""
     return resistance('inductor3', w_um, s_um, d_um, nr_r)
+
+
+# The three legs of inductor3, from each terminal to the point in the middle of
+# the outer turn where the centre tap meets it: a current that enters at LC
+# splits there, and no value between two terminals gives its voltage drop.
+def _half_resistance(side, w_um, s_um, d_um, nr_r):
+    w, s, d, turns = float(w_um), float(s_um), float(d_um), int(float(nr_r))
+    return _path_resistance(_path_halves('inductor3', w, s, d, turns)[side], w)
+
+
+def inductor3_resistance_la(w_um, s_um, d_um, nr_r):
+    return _half_resistance(0, w_um, s_um, d_um, nr_r)
+
+
+def inductor3_resistance_lb(w_um, s_um, d_um, nr_r):
+    return _half_resistance(1, w_um, s_um, d_um, nr_r)
+
+
+def inductor3_resistance_lc(w_um, s_um, d_um, nr_r):
+    """The lead of the tap, on TopMetal2: straight, and the same for every s, d
+    and nr_r."""
+    w = float(w_um)
+    return SHEET['TM2'] * (_OUTER_EDGE + w / 2 - _LEAD_START) / w

@@ -5,7 +5,7 @@
   "roles": [
     "carrier"
   ],
-  "revision": "0.25.0",
+  "revision": "0.26.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -391,6 +391,30 @@
           "unit": "ohm",
           "assumed": true,
           "backside": "none"
+        },
+        "resistance_la": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor3_resistance_la",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "ohm",
+          "assumed": true,
+          "backside": "none"
+        },
+        "resistance_lb": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor3_resistance_lb",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "ohm",
+          "assumed": true,
+          "backside": "none"
+        },
+        "resistance_lc": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/inductor_values.py",
+          "function": "inductor3_resistance_lc",
+          "args": ["w", "s", "d", "nr_r"],
+          "unit": "ohm",
+          "assumed": true,
+          "backside": "none"
         }
       },
       "xschem": {
@@ -432,6 +456,13 @@
         "resistance": {
           "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/tfr_limits.py",
           "function": "tfr_resistance",
+          "args": ["w", "l"],
+          "unit": "ohm",
+          "assumed": true
+        },
+        "resistance_with_contacts": {
+          "file": "libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/tfr_limits.py",
+          "function": "tfr_resistance_with_contacts",
           "args": ["w", "l"],
           "unit": "ohm",
           "assumed": true

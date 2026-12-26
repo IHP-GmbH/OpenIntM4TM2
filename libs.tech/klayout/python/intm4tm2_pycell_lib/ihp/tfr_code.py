@@ -63,7 +63,7 @@ from .utility_functions import *
 from .geometry import *
 from .rule_values import GRID_NM, RULES_FILE, loadRulesNm
 from .terminal_stack import FLAGS, drawStack, stackPlan, stackRulesAsked, stackWidth
-from .tfr_limits import tfr_refusal, tfr_resistance
+from .tfr_limits import cuts_in_row, tfr_refusal, tfr_resistance
 
 # The film's width and length window is read and checked in tfr_limits.py.
 RULE_KEYS = ('Tfr_d1', 'Tfr_d2', 'Tfr_f1', 'Tfr_f2',
@@ -118,7 +118,7 @@ def plan(rules, w, l, rowsAsked, overhang=M5_OVERHANG_NM):
     # two side enclosures differ by one grid step at most.
     colPitch = viaSize + viaSpace
     avail = w - 2 * d1
-    cols = (avail + viaSpace) // colPitch
+    cols = cuts_in_row(w, d1, viaSize, viaSpace)
     if cols < 1:
         raise refuse('w=%g um leaves no room for a Via4 cut' % (w / 1000.0))
     usedX = cols * viaSize + (cols - 1) * viaSpace
