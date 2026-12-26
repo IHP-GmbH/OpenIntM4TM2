@@ -477,13 +477,20 @@ has one nominal value, assumed, not confirmed, and `tfr_resistance(w_um, l_um)` 
 `intm4tm2_pycell_lib/ihp/tfr_limits.py` gives the same. The Metal4 fill generator
 keeps fill the TFR.e space off the film.
 
+The model and `tfr_resistance` count the film alone, over its whole length. `tfr_resistance_with_contacts(w_um, l_um)` in the same file gives the
+resistance from terminal to terminal of the cell as the technology package places it (one row of contacts, terminals on
+TopMetal1). It takes the film at its nominal value, and the vias and Metal5 at the largest values SG13G2 states, which
+are assumed to hold here. For the smallest film it gives 41.6 Ohm; the film alone gives 34.7 Ohm. Use it where a value
+that is too low would be unsafe, such as for a voltage drop. It does not include the spread of the film, for which no
+value is stated.
+
 Known gaps of `inductor2` and `inductor3`:
 
 - The SG13G2 cells come with a parameter callback that this port does not carry yet. In SG13G2 it holds `w`, `s` and `nr_r` within their limits, rounds an odd `nr_r` down for `inductor3`, holds `d` between its minimum and 1000 um, and recomputes `lEstim` and `rEstim`. Here the cell refuses a size outside its limits instead of changing it, so after raising `w`, `s` or `nr_r` a larger `d` may have to be entered; the message states the smallest. `lEstim` and `rEstim` keep the values of the default size.
 - In both PDKs the estimates come from closed forms. The current-sheet expression for an octagonal spiral overstates the inductance of spirals this small by tens of percent against full-wave EM on the interposer stack, and `rEstim` uses one sheet resistance for every metal and leaves out TopVia2. No LVS rule or model reads them. For a value to design with, simulate the drawn cell with the EM stackups under `../palace` or `../openems`.
 - There is no DRC rule set for them yet (the SG13G2 IND rules have no interposer counterpart).
 - The ngspice models, `../ngspice/models/inductors_mod.lib`, hold for a part of the sizes the cells draw, see `../ngspice/README.md`. `inductor_model_refusal` in `intm4tm2_pycell_lib/ihp/inductor_limits.py` says whether a size is one of them.
-- `intm4tm2_pycell_lib/ihp/inductor_values.py` calculates the low-frequency inductance and the DC resistance between `LA` and `LB` from the drawn geometry, for a coil alone and without metal on the backside. The resistances it uses are assumed, not confirmed. It says nothing about RF.
+- `intm4tm2_pycell_lib/ihp/inductor_values.py` calculates the low-frequency inductance and the DC resistance between `LA` and `LB` from the drawn geometry, for a coil alone and without metal on the backside. The resistances it uses are assumed, not confirmed. For `inductor3` it also gives the resistance of each leg, `inductor3_resistance_la`, `_lb` and `_lc`: each from its own terminal to the point in the middle of the outer turn where the centre tap meets it. It says nothing about RF.
 - `subE` draws LBE under the spiral; at the default size it is smaller than the LBE minimum width and area. Whether a substrate etch under an inductor is offered on the interposer is not settled.
 - `intm4tm2_tests/test_inductor_pcell.py` checks the drawing (grid, layers, terminals, diameter label) and runs the DRC on sizes at the limits, except with `subE`.
 
