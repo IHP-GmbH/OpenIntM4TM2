@@ -17,6 +17,9 @@ The layout has these top cells, each checked as a whole by run_regression.py:
   - topmetal2_wide_pair_bR(_limit): two 6.0 lines over 60 um, 5 nm short / at the limit.
   - topmetal2_wide_notch_bR(_limit): a U of two 6.0 arms over 60 um, its notch 5 nm
     short / at the limit.
+  - topmetal2_basic_viol, topmetal2_basic_limit: TM2.a and TM2.b (a space and a
+    notch) 5 nm short -> {TM2.a, TM2.b}, and at the limit -> {}. The lines are too
+    narrow and too short for TM2.bR.
 
 TM2.bR is the recommended wide-line spacing rule: if at least one TopMetal2 line is
 wider than TM2_bR_w (5.0 um) and the parallel run of two lines exceeds TM2_bR_cr
@@ -41,6 +44,9 @@ L_TOPMETAL2 = (134, 0)
 L_TEXT = (63, 0)
 L_EDGESEAL = (39, 0)
 
+TM2_A = 2.0      # min. width
+TM2_B = 2.0      # min. space and notch
+STEP = 0.005     # manufacturing grid
 WIDE = 6.0       # > TM2_bR_w (5.0 um): the line that triggers the wide-line spacing rule
 NARROW = 3.0     # >= TM2_a (2.0 um): min-width-legal companion line
 LEN = 60.0       # > TM2_bR_cr (50.0 um): parallel run long enough to arm TM2.bR
@@ -116,6 +122,20 @@ def build():
         _box(cell, tm2, -6.0, 0.0, 0.0, 60.0)
         _box(cell, tm2, gap, 0.0, gap + 6.0, 60.0)
         _text(cell, tx, 0.0, -7.0, f"{name}: U of two 6.0 arms, notch {gap}, run 60")
+
+    # Plain width, space and notch.
+    for name, off in (("topmetal2_basic_viol", STEP), ("topmetal2_basic_limit", 0.0)):
+        cell = layout.create_cell(name)
+        gap = TM2_B - off
+        _box(cell, tm2, 0.0, 0.0, TM2_A - off, 10.0)
+        _text(cell, tx, 0.0, -1.0, f"TM2.a: width {TM2_A - off:.3f}")
+        _box(cell, tm2, 20.0, 0.0, 23.0, 10.0)
+        _box(cell, tm2, 23.0 + gap, 0.0, 26.0 + gap, 10.0)
+        _text(cell, tx, 20.0, -1.0, f"TM2.b: space {gap:.3f}")
+        _box(cell, tm2, 40.0, 0.0, 46.0 + gap, 3.0)      # the base of the U
+        _box(cell, tm2, 40.0, 0.0, 43.0, 10.0)
+        _box(cell, tm2, 43.0 + gap, 0.0, 46.0 + gap, 10.0)
+        _text(cell, tx, 40.0, -1.0, f"TM2.b: notch {gap:.3f}")
 
     return layout
 

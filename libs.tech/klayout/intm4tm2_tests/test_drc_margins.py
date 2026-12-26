@@ -33,7 +33,10 @@ them once its structure is 1 nm under the floor, so each floor in the table is t
 the deck applies. A run that sees every rule name also proves the table names every rule
 the decks emit, and a rule whose deck output is polygons but is not tapped stops it. The
 same layout without its seal ring lists the seal rules as unmeasured, and a layout with
-openings and MIMs off their metal and slits over MIMs lists every tapped rule as flagged.
+shapes off their metal or over a layer they must keep clear of lists every tapped rule
+as flagged.
+Two corners just inside a window, which the check clips to a point, read the distance
+between them, off the dbu grid.
 """
 
 import ast
@@ -78,6 +81,8 @@ M4, M5, VIA4, MIM, TM1, TM2 = (50, 0), (67, 0), (66, 0), (36, 0), (126, 0), (134
 M5_SLIT, TM1_SLIT, SEAL = (67, 24), (126, 24), (39, 0)
 PASSIV, PILLAR, SBUMP = (9, 0), (9, 35), (9, 36)
 DF_PILLAR, DF_SBUMP, DFPAD, RECOG = (41, 35), (41, 36), (41, 0), (99, 0)
+TOPVIA1, TOPVIA2, LBE, VMIM = (125, 0), (133, 0), (157, 0), (129, 0)
+M4_SLIT, TM2_SLIT = (50, 24), (134, 24)
 
 # The structures at a known distance inside the window: rule -> thinnest um.
 KNOWN = {"M4.a": 0.22, "M5.a": 0.22, "M5.b": 0.24, "V4.c": 0.02, "MIM.c": 0.7, "MIM.e": 0.7,
@@ -92,7 +97,8 @@ SLITS = "7_3_metalslits.drc"
 SLIT_LOOP = ("slt_metal_cfg.each do |slt_abbrev, slt_met, slt_met_slit, slt_exempt, "
              "slt_g_applies, slt_sep_rules|")
 # The table rules whose deck output is polygons, so the tool taps them.
-TAPPED = {"Pas.c", "Padc.c", "Padb.c", "Pad.d", "MIM.c", "Slt.g_M5", "Slt.g_TM1"}
+TAPPED = {"TV1.c", "TV1.d", "TV2.c", "TV2.d", "Pas.c", "Padc.c", "Padb.c", "Pad.d",
+          "MIM.c", "Slt.g_M5", "Slt.g_TM1", "LBE.d"}
 
 
 def _reads_seal(text, seal):
@@ -225,7 +231,7 @@ def test_the_rules_measured_against_the_seal_ring_are_the_ones_that_read_it():
 def test_the_tool_taps_the_deck_lines_of_its_rules_and_nothing_else():
     """In the copy of each TAPS deck two lines change, the check and then the join, and
     each reads as before without what the tap put in, which sits right before the check's
-    .polygons and right after the join's branch. The rules tapped are TAPPED: the five
+    .polygons and right after the join's branch. The rules tapped are TAPPED: the
     named ones, and Slt.g on each slit row whose Slt.g flag is true."""
     tapped = set()
     for name, deck in dm.TAPS.items():
@@ -236,7 +242,8 @@ def test_the_tool_taps_the_deck_lines_of_its_rules_and_nothing_else():
         assert len(changed) == 2, name
         (check, tapped_check), (join, tapped_join) = changed
         assert tapped_check.replace(f'.margin_tap("{name}")', "") == check
-        assert tapped_check.rstrip().endswith(f'.margin_tap("{name}").polygons')
+        assert tapped_check.rstrip().endswith((f'.margin_tap("{name}").polygons',
+                                               f'.margin_tap("{name}").polygons(1.dbu)'))
         assert tapped_join.replace(f'.margin_branch("{name}")', "") == join
         assert tapped_join.rstrip().endswith(f'.margin_branch("{name}"))')
         tapped.add(name)
@@ -422,6 +429,35 @@ def test_the_list_reads_each_known_distance_and_nothing_else(tmp_path, clean_env
 
 
 @pytest.mark.live_tool
+def test_a_pair_the_check_clips_to_a_point_reads_the_distance_of_its_edges(tmp_path,
+                                                                          clean_env):
+    """Two TopMetal2 boxes corner to corner, 2.48 um apart in x and 0.315 um in y:
+    2499.925 nm, off the dbu grid, over TM2.b's floor and just inside its window. The
+    check clips each edge to the part that comes within the window of the other box,
+    here a point for some pairs, and KLayout's EdgePair#distance reads such a pair as
+    0 and rounds the others to a dbu. The list measures the edges of each pair,
+    segment to segment, so it reads 2499.925 nm."""
+    layout, box = _top()
+    box(TM2, 290, 290, 300, 300)
+    box(TM2, 302.48, 300.315, 312.48, 310.315)
+    gds = tmp_path / "corner.gds"
+    layout.write(str(gds))
+    record = dm.measure(gds, tmp_path / "out", env=clean_env)
+    row = {each["rule"]: each for each in record["rules"]}["TM2.b"]
+    assert _floor("TM2.b") < 2.499925 < row["floor_um"] + row["window_um"], row
+    assert row["pairs"] > 0, row
+    assert row["thinnest_um"] == 2.499925, row
+    assert row["margin_nm"] == round(2499.925 - 1000 * _floor("TM2.b"), 3), row
+
+
+@pytest.mark.parametrize("value_nm, text", [(0.0, "0"), (-0.0, "0"), (499.925, "499.925"),
+                                            (-0.001, "-0.001"), (1234567.891, "1234567.891"),
+                                            (1e6, "1000000"), (5.5, "5.5")])
+def test_the_table_prints_a_margin_to_the_thousandth_kept(value_nm, text):
+    assert dm._margin_text(value_nm) == text
+
+
+@pytest.mark.live_tool
 @pytest.mark.parametrize("delta, flagged", [(0.0, set()), (-0.001, set(AT_FLOOR))])
 def test_the_deck_applies_the_floor_the_table_names(tmp_path, clean_env, delta, flagged):
     from run_drc import get_rules_with_violations
@@ -452,9 +488,11 @@ def test_without_a_seal_ring_the_seal_rules_read_unmeasured(tmp_path, clean_env)
 @pytest.mark.live_tool
 def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     """A Passiv opening, a pillar opening, a solder-bump opening and a MIM with no metal
-    under them, a Metal5 and a TopMetal1 slit inside a MIM, and a pad opening on
-    EdgeSeal: the deck flags each
-    whatever the distance, so every tapped rule reads flagged, first."""
+    under them, a TopVia1 and a TopVia2 with no metal, a Metal5 and a TopMetal1 slit
+    inside a MIM, and a pad opening and an LBE on EdgeSeal: the deck flags each
+    whatever the distance, so every tapped rule reads flagged, first. So does every rule
+    that outputs its overlap apart: a slit with no metal and a via in it, a Vmim with no
+    MIM, a pillar and a solder-bump opening on EdgeSeal, and a pad in an LBE."""
     layout, box = _top()
     box(PASSIV, 100, 100, 110, 110)                       # Pas.c: no TopMetal2
     box(PILLAR, 200, 100, 235, 135)                       # Padc.c: no TopMetal2
@@ -471,12 +509,58 @@ def test_a_rule_the_deck_flags_outright_reads_flagged(tmp_path, clean_env):
     box(TM1_SLIT, 505, 305, 508, 315)
     box(PASSIV, 700, 785, 720, 795)                       # Pad.d: a pad opening on EdgeSeal
     box(DFPAD, 700, 785, 720, 795)
+    box(TOPVIA1, 100, 300, 100.42, 300.42)                # TV1.c, TV1.d: no metal
+    box(TOPVIA2, 200, 300, 200.9, 300.9)                  # TV2.c, TV2.d: no metal
+    box(LBE, 300, 595, 500, 795)                          # LBE.d: on EdgeSeal
+    box(DFPAD, 350, 650, 380, 680)                        # LBE.e.dfPad, LBE.e.Passiv
+    box(PASSIV, 420, 650, 450, 680)
+    for k, (slit, via) in enumerate(((M4_SLIT, VIA4), (M5_SLIT, VIA4), (TM1_SLIT, TOPVIA1),
+                                     (TM2_SLIT, TOPVIA2))):
+        box(slit, 100 + 40 * k, 400, 104 + 40 * k, 410)   # Slt.f: no metal
+        box(via, 101.5 + 40 * k, 405, 102.4 + 40 * k, 405.9)          # Slt.h: in the slit
+    box(VMIM, 300, 400, 300.42, 400.42)                   # MIM.d: no MIM
+    box(PILLAR, 200, 780, 235, 815)                       # Padc.d: on EdgeSeal
+    box(DF_PILLAR, 200, 780, 235, 815)
+    box(SBUMP, 600, -20, 660, 40)                         # Padb.d: on EdgeSeal
+    box(DF_SBUMP, 600, -20, 660, 40)
     gds = tmp_path / "outright.gds"
     layout.write(str(gds))
     record = dm.measure(gds, tmp_path / "out", env=clean_env)
     rows = {row["rule"]: row for row in record["rules"]}
-    assert {name for name, row in rows.items() if row["flagged_shapes"]} == TAPPED
-    assert {row["rule"] for row in record["rules"][:len(TAPPED)]} == TAPPED
+    flagged = TAPPED | dm.OVERLAPS
+    assert {name for name, row in rows.items() if row["flagged_shapes"]} == flagged
+    assert {row["rule"] for row in record["rules"][:len(flagged)]} == flagged
     text = (tmp_path / "out" / "margins.txt").read_text()
-    for name in TAPPED:
+    for name in flagged:
         assert re.search(rf"^{re.escape(name)} +[\d.]+ +\S+ +flagged ", text, re.M), text
+
+
+@pytest.mark.live_tool
+def test_a_rule_that_only_outputs_polygons_stops_the_list(tmp_path, clean_env):
+    """Slt.f without the output of its edge pairs: its distances are no longer measured,
+    though the polygons of the same rule still reach the hook."""
+    drc_dir = tmp_path / "drc_source"
+    shutil.copytree(DRC_DIR, drc_dir, ignore=shutil.ignore_patterns("testing"))
+    deck = drc_dir / "rule_decks" / SLITS
+    text = deck.read_text()
+    assert text.count("slt_f_l.output(") == 1
+    deck.write_text(text.replace("slt_f_l.output(", "slt_np.not(slt_met).output("))
+    layout, box = _top()
+    box(M4_SLIT, 100, 400, 104, 410)
+    gds = tmp_path / "slit.gds"
+    layout.write(str(gds))
+    with pytest.raises(RuntimeError, match=r"no longer measures: Slt\.f_M4, Slt\.f_M5, "
+                                           r"Slt\.f_TM1, Slt\.f_TM2$"):
+        dm.measure(gds, tmp_path / "out", drc_dir=drc_dir, env=clean_env)
+
+
+@pytest.mark.live_tool
+def test_an_overlap_output_the_tool_does_not_list_stops_it_both_ways(tmp_path, clean_env, monkeypatch):
+    """A rule that outputs polygons but is not in OVERLAPS, and one in it that does not."""
+    layout, box = _top()
+    box(M4_SLIT, 100, 400, 104, 410)
+    gds = tmp_path / "slit.gds"
+    layout.write(str(gds))
+    monkeypatch.setattr(dm, "OVERLAPS", dm.OVERLAPS - {"Slt.h4"} | {"M4.b"})
+    with pytest.raises(RuntimeError, match=r"not in both: M4\.b, Slt\.h4$"):
+        dm.measure(gds, tmp_path / "out", env=clean_env)

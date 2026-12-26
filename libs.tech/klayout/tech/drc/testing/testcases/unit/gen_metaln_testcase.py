@@ -22,8 +22,12 @@ The layout has these top cells, each checked as a whole by run_regression.py:
   - metaln_wide_dashed_gap: two 12 um lines 0.62 apart (Mn_b + Mn_a + Mn_b) with
     0.20 x 1.0 dashes between them at 0.21, clean: unshielded, a legal shape in the
     gap leaves the lines over Mn_f apart.
+  - metaln_basic_viol, metaln_basic_limit: M{n}.a and M{n}.b (a space and a notch)
+    5 nm short -> {M4.a, M4.b, M5.a, M5.b}, and at the limit -> {}. The lines are
+    narrower than Mn_e_w, so the wide-line rules stay quiet.
 
-Every structure is drawn identically on BOTH Metal4 (50/0) and Metal5 (67/0); the
+Every structure is drawn identically on BOTH Metal4 (50/0) and Metal5 (67/0), and the
+metaln_basic cells hold one more line and one more space on Metal5; the
 metaln rules run per metal layer with no inter-layer interaction, so each M4.x maps to
 an identical M5.x. Structures are placed several um apart (the M{n}.f block is 12 um
 wide) so they never interact and never raise a spurious M{n}.a / M{n}.b.
@@ -46,6 +50,10 @@ L_METAL4 = (50, 0)
 L_METAL5 = (67, 0)
 L_TEXT = (63, 0)
 L_EDGESEAL = (39, 0)
+
+MN_A = 0.20    # min. width
+MN_B = 0.21    # min. space and notch
+STEP = 0.005   # manufacturing grid
 
 # Structure origins along x (um). Gaps are large enough that structures never interact
 # (the M.f block spans 12 um in x).
@@ -224,6 +232,28 @@ def build():
     _box(cell, met + (es,), -3.5, -5.0, 0.0, 15.0)
     _box(cell, met + (es,), 0.235, -5.0, 3.735, 15.0)
     _text(cell, tx, 0.0, -6.0, "metaln_ring_to_ring: two 3.5 ring strips, gap 0.235")
+
+    # =================================================================== #
+    #  Plain width, space and notch                                       #
+    # =================================================================== #
+    for name, off in (("metaln_basic_viol", STEP), ("metaln_basic_limit", 0.0)):
+        cell = layout.create_cell(name)
+        gap = MN_B - off
+        _box(cell, met, 0.0, 0.0, MN_A - off, 2.0)
+        _text(cell, tx, 0.0, -0.5, f"M.a: width {MN_A - off:.3f}")
+        _box(cell, met, 5.0, 0.0, 5.3, 2.0)
+        _box(cell, met, 5.3 + gap, 0.0, 5.6 + gap, 2.0)
+        _text(cell, tx, 5.0, -0.5, f"M.b: space {gap:.3f}")
+        _box(cell, met, 10.0, 0.0, 10.6 + gap, 0.3)      # the base of the U
+        _box(cell, met, 10.0, 0.0, 10.3, 2.0)
+        _box(cell, met, 10.3 + gap, 0.0, 10.6 + gap, 2.0)
+        _text(cell, tx, 10.0, -0.5, f"M.b: notch {gap:.3f}")
+        # Once more on Metal5 only, so that the metals differ in number.
+        _box(cell, [m5], 15.0, 0.0, 15.0 + MN_A - off, 2.0)
+        _text(cell, tx, 15.0, -0.5, f"M5.a: width {MN_A - off:.3f}")
+        _box(cell, [m5], 20.0, 0.0, 20.3, 2.0)
+        _box(cell, [m5], 20.3 + gap, 0.0, 20.6 + gap, 2.0)
+        _text(cell, tx, 20.0, -0.5, f"M5.b: space {gap:.3f}")
 
     return layout
 

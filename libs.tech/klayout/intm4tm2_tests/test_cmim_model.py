@@ -47,6 +47,7 @@ of circumference:
 For w = l = 6.99 um: 73.29015 fF + 1.1184 fF = 74.40855 fF.
 """
 
+import importlib.util
 import math
 import re
 import shutil
@@ -58,6 +59,8 @@ import pytest
 # Model files live at libs.tech/ngspice/models/, resolved relative to
 # this test file (libs.tech/klayout/intm4tm2_tests/).
 MODELS_DIR = Path(__file__).resolve().parents[2] / "ngspice" / "models"
+CMIM_LIMITS = (Path(__file__).resolve().parents[1] / "python" / "intm4tm2_pycell_lib"
+               / "ihp" / "cmim_limits.py")
 CORNER_LIB = MODELS_DIR / "cornerCAP.lib"
 
 FREQ_HZ = 1.0e6
@@ -196,3 +199,28 @@ def test_corner_sections_resolve(tmp_path, section):
         assert measured == pytest.approx(expected, rel=RTOL, abs=0.0), (
             f"{section}: measured {measured:.6e} F, "
             f"expected {expected:.6e} F")
+
+
+def _cmim_limits():
+    spec = importlib.util.spec_from_file_location("cmim_limits_by_path", CMIM_LIMITS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.live_tool
+@pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice not on PATH")
+@pytest.mark.parametrize("w_um, l_um", [
+    (6.99, 6.99),   # the PCell default
+    (10.0, 5.0),    # rectangular
+    (12.5, 8.0),    # a resized plate, a size no other test names
+    (75.0, 75.0),   # the MIM.g edge, 5625 um2
+])
+def test_the_pdk_function_gives_the_models_capacitance(tmp_path, w_um, l_um):
+    """cmim_capacitance, the value a tool shows for a size, is what ngspice
+    simulates for the same size, without a copied table between them.
+
+    The AC measurement matches the model to below 1e-6; the perimeter term is
+    at least 0.14 % of C at these sizes, so dropping it fails at 1e-5."""
+    measured = _measure_c(tmp_path, "cap_typ", w_um, l_um)
+    assert _cmim_limits().cmim_capacitance(w_um, l_um) == pytest.approx(measured, rel=1e-5, abs=0.0)

@@ -291,6 +291,18 @@ if BEOL
                   "9.1. LBE.i : Max. global LBE density: measured #{den_pct.call(den_lbe_ratio)}% > max #{den_pct.call(den_lbe_i_value)}% (chip area from #{den_chip_source})")
     end
 
+    # Rule TFR.g: Max. global ThinFilmRes density is 50%
+    # The thin film resistor table carries no minimum density, so this is the only
+    # half of the pair; see tfr.drc for the rest of the table.
+    logger.info('Executing rule TFR.g')
+    den_tfr_g_value = fetch_rule(drc_rules, 'Tfr_g')
+    den_tfr_ratio = thinfilmres_drw.area / den_chip_area
+    logger.info("ThinFilmRes global density: #{den_pct.call(den_tfr_ratio)}% (max #{den_pct.call(den_tfr_g_value)}%)")
+    if den_tfr_ratio > den_tfr_g_value
+      CHIP.output('TFR.g',
+                  "TFR.g : Max. global ThinFilmRes density: measured #{den_pct.call(den_tfr_ratio)}% > max #{den_pct.call(den_tfr_g_value)}% (chip area from #{den_chip_source})")
+    end
+
     #===============================================
     #------ Local window coverage (M4/M5 Fil) ------
     #===============================================

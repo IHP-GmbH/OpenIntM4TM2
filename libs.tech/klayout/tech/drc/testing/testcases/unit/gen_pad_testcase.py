@@ -14,6 +14,12 @@ Each top cell is checked as a whole by run_regression.py:
     corner point -> {Pad.d} each.
     Pad.d (min. Pad-to-EdgeSeal space = 7.50 um) measures to EdgeSeal itself,
     Pad.dR leaves recog-covered EdgeSeal out, so only Pad.d can fire there.
+  - pad_basic_viol, pad_basic_limit: one pad per metal whose exits from dfpad
+    are 6.995 and 7.0 um long (Pad.fR), and one with a 5 nm strip of dfpad without
+    TopMetal2, and with none (Pad.i)
+    -> {Pad.fR_M4, Pad.fR_M5, Pad.fR_TM1, Pad.fR_TM2, Pad.i}, {}
+  - pad_m_viol, pad_m_clean: a copper pillar pad beside a solder bump pad, and
+    beside another copper pillar pad -> {Pad.m}, {}
 
 In pad_viol and pad_clean only Pad.dR (min. recommended Pad-to-EdgeSeal space
 = 25.0 um) is designed to fire; their pads are 10 um or more from EdgeSeal, so
@@ -48,6 +54,9 @@ L_PASSIV = (9, 0)
 L_EDGESEAL = (39, 0)
 L_DFPAD = (41, 0)
 L_RECOG = (99, 0)
+L_METAL4 = (50, 0)
+L_METAL5 = (67, 0)
+L_TOPMETAL1 = (126, 0)
 L_TOPMETAL2 = (134, 0)
 L_TEXT = (63, 0)
 
@@ -58,6 +67,8 @@ SEAL_W = 10.0     # EdgeSeal strip width (um)
 SEAL_OVER = 10.0  # EdgeSeal strip vertical overhang beyond the pad on each side (um)
 RECOG_MARGIN = 2.0  # recog overhang beyond the EdgeSeal strip on each side (um)
 STRUCT2_DX = 200.0  # x-offset of the recog-exclusion structure from the first (um)
+PAD_FR = 7.0      # Pad_fR, the length of a metal exit from dfpad
+PILLAR, SBUMP = 35, 36  # datatypes of the two pad kinds on Passiv and dfpad
 PAD_D = 7.5       # Pad_d, the Pad-to-EdgeSeal space
 
 
@@ -146,6 +157,31 @@ def build():
         _box(top, edgeseal, x1, sy0, x1 + SEAL_W, sy1)
         _box(top, recog, x1 - RECOG_MARGIN, sy0 - RECOG_MARGIN,
              x1 + SEAL_W + RECOG_MARGIN, sy1 + RECOG_MARGIN)
+
+    # Pad.fR, one pad per metal, and Pad.i.
+    exits = (("M4", layout.layer(*L_METAL4)), ("M5", layout.layer(*L_METAL5)),
+             ("TM1", layout.layer(*L_TOPMETAL1)), ("TM2", tm2))
+    for name, off in (("pad_basic_viol", 0.005), ("pad_basic_limit", 0.0)):
+        top = layout.create_cell(name)
+        for k, (metal, idx) in enumerate(exits):
+            x0, y0, x1, _ = _pad(top, passiv, dfpad, tm2, k * 100.0, 0.0)
+            for exit_ in range(k + 1):      # 1 to 4, so the metals differ in number
+                y = y0 + 2.0 + 7.0 * exit_
+                _box(top, idx, x0 + 10.0, y, x1 + PAD_FR - off, y + 4.0)
+            _text(top, tx, x0, -2.0, f"Pad.fR_{metal}: exit {PAD_FR - off:.3f}")
+        x0 = 400.0
+        _box(top, passiv, x0 + 2.0, 2.0, x0 + PAD - 2.0, PAD - 2.0)
+        _box(top, dfpad, x0, 0.0, x0 + PAD, PAD)
+        _box(top, tm2, x0, 0.0, x0 + PAD - off, PAD)
+        _text(top, tx, x0, -2.0, f"Pad.i: {off:.3f} of dfpad without TopMetal2")
+
+    # Pad.m: the pillar pad is 9/35 and 41/35, the solder bump pad 9/36 and 41/36.
+    for name, datatypes in (("pad_m_viol", (PILLAR, SBUMP)), ("pad_m_clean", (PILLAR, PILLAR))):
+        top = layout.create_cell(name)
+        for k, datatype in enumerate(datatypes):
+            for number, _ in (L_PASSIV, L_DFPAD):
+                _box(top, layout.layer(number, datatype), k * 200.0, 0.0, k * 200.0 + 50.0, 50.0)
+        _text(top, tx, 0.0, -2.0, f"Pad.m: pads on datatypes {datatypes}")
 
     return layout
 

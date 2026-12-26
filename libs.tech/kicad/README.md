@@ -225,20 +225,24 @@ interposer metal stack.
 
 ### Generator `scripts/cmim_footprint_gen.py`
 
-A standalone, stdlib-only script generates the footprints. It reads the tech
+A stdlib-only script generates the footprints. It reads the tech
 constants from the same `intm4tm2_tech.json` the PCell uses, and re-implements
 the PCell plate math (the PCell itself is never imported, so the script has no
 KLayout dependency). CLI modes:
 
 - Arbitrary capacitance on demand: solve a square (`w = l`) plate straight from
   a target C. Accepts `f` / `fF`, `p` / `pF` or a bare number in fF, over the
-  device range of roughly 2.13 fF (minimum plate) up to 8 pF:
+  device range of roughly 2.15 fF (the smallest square plate the PCell draws) up
+  to 8 pF; a target that solves to a plate the PCell refuses is refused with its
+  message:
 
   ```
   python scripts/cmim_footprint_gen.py --cap 250f --out my_cmim.kicad_mod
   ```
 
-- Single, on-demand footprint for an arbitrary rectangular size:
+- Single, on-demand footprint for an arbitrary rectangular size. A size the PCell
+  refuses is refused here too, with the same message (the checks are
+  `intm4tm2_pycell_lib/ihp/cmim_limits.py`, loaded by path):
 
   ```
   python scripts/cmim_footprint_gen.py --w 12u --l 8u --out my_cmim.kicad_mod

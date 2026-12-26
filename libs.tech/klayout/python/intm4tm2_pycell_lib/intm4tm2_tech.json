@@ -21,6 +21,8 @@
         "cmim_maxLW": "1m",
         "cmim_minC": "1f",
         "cmim_maxC": "8p",
+        "tfr_rspec": 25.0,
+        "tfr_lwd": 0.02,
         "metalName": "M6M7",
         "V1_a": 0.19,
         "V1_b": 0.22,

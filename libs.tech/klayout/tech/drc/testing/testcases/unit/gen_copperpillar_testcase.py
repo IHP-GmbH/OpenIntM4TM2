@@ -5,7 +5,11 @@ Generate the Copper Pillar DRC unit testcase (`copperpillar.gds`) for the
 interposer, following the IHP-SG13G2 `testing/testcases/unit/` convention: one
 table GDS with intentional PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has two top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
+  - copperpillar_flush_side_viol, copperpillar_flush_all_viol : TopMetal2 with the
+    outline of the opening, half of it or all of it -> {Padc.c}
+  - copperpillar_on_seal_viol : an opening mostly on EdgeSeal, and one inside it
+    -> {Padc.d}
   - copperpillar_viol : one structure per rule ->
         expects {Padc.a, Padc.b, Padc.c, Padc.d, Padc.f}
   - copperpillar_clean: the corresponding legal structures -> expects {}
@@ -140,6 +144,26 @@ def build():
     _pad(clean, tm2, passiv, dfpad, ox, 0.0)
     _box(clean, es, ox + 17.5 + 35.0, -60.0, ox + 17.5 + 40.0, 60.0)
     _text(clean, tx, ox, 30.0, "Padc.d PASS (35um to seal)")
+
+    # ---- TopMetal2 with the outline of the opening: half of it, or all of it #
+    for name, half in (("copperpillar_flush_side_viol", True),
+                       ("copperpillar_flush_all_viol", False)):
+        cell = layout.create_cell(name)
+        r = PADC_A / 2.0
+        for idx in (passiv, dfpad, tm2):
+            _circle(cell, idx, 0.0, 0.0, r)
+        if half:
+            _box(cell, tm2, -r - PADC_C, -r - PADC_C, 0.0, r + PADC_C)
+        _text(cell, tx, 0.0, 30.0, "Padc.c FAIL (TopMetal2 flush)")
+
+    # ---- Padc.d on EdgeSeal itself ---------------------------------------- #
+    cell = layout.create_cell("copperpillar_on_seal_viol")
+    _pad(cell, tm2, passiv, dfpad, 0.0, 0.0)
+    _box(cell, es, -5.0, -60.0, 60.0, 60.0)
+    _text(cell, tx, 0.0, 30.0, "Padc.d FAIL (mostly on EdgeSeal)")
+    _pad(cell, tm2, passiv, dfpad, STRIDE, 0.0)
+    _square(cell, es, STRIDE, 0.0, 60.0)
+    _text(cell, tx, STRIDE, 30.0, "Padc.d FAIL (inside EdgeSeal)")
 
     return layout
 

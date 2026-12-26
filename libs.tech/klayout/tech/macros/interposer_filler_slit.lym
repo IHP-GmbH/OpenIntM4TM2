@@ -71,7 +71,7 @@
 	slt_f  = rv.call("Slt_f", 1.0)      # min metal enclosure of slit
 	slt_g  = rv.call("Slt_g", 0.6)      # min slit space to MIM (M5/TM1)
 	slt_h2 = rv.call("Slt_h2", 0.3)     # min slit space to Via4 / TopVia1 (M4/M5)
-	slt_h3 = rv.call("Slt_h3", 1.0)     # min slit space to TopVia1 (TM1)
+	slt_h3 = rv.call("Slt_h3", 1.0)     # min slit space to TopVia1 / TopVia2 (TM1)
 	slt_h4 = rv.call("Slt_h4", 1.0)     # min slit space to TopVia2 (TM2)
 
 	# --- slit-cell geometry (generator choices, not DRC rules) ---
@@ -99,7 +99,7 @@
 	[
 	  [50,  "M4",  ["66/0"],          slt_h2, false],
 	  [67,  "M5",  ["66/0", "125/0"], slt_h2, true ],
-	  [126, "TM1", ["125/0"],         slt_h3, true ],
+	  [126, "TM1", ["125/0", "133/0"], slt_h3, true ],
 	  [134, "TM2", ["133/0"],         slt_h4, false],
 	].each do |ml, nm, vias, via_clr, mim_space|
 	  metal = source.input("#{ml}/0")

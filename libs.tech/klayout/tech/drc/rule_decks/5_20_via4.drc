@@ -123,7 +123,13 @@ if BEOL
     v4_c1_enc.output('V4.c1', "5.20. V4.c1 : Min. Metal4 endcap enclosure of Via4 is #{vn_c1_value} um")
     # (b) via area with NO Metal4 landing -- enclosed() is blind to total non-overlap; this reproduces
     #     the reference's `primary - secondary(Metal4)` catch (V4.c shares the same blind spot).
-    v4_c1_miss = via4_nseal.not(metal4_nseal)
+    #     ThinFilmRes is subtracted as well: the film sits at the Metal4 level and a thin film
+    #     resistor is contacted through Via4 with the film, not Metal4, as the bottom plate, so a cut
+    #     landing on it is connected. Its enclosure is then governed by TFR.d1/d2, which are stricter
+    #     than Vn_c/Vn_c1; see tfr.drc. Subtracting rather than filtering whole cuts is deliberate:
+    #     a cut that only partly reaches the film keeps the part that lands on nothing, and that part
+    #     is still reported here.
+    v4_c1_miss = via4_nseal.not(metal4_nseal).not(thinfilmres_drw)
     v4_c1_miss.output('V4.c1', "5.20. V4.c1 : Min. Metal4 endcap enclosure of Via4 is #{vn_c1_value} um")
     v4_c1_enc.forget
     v4_c1_miss.forget

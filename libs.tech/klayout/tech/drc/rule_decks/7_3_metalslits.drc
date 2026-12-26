@@ -71,7 +71,8 @@ if BEOL
     #    [[sep rule id, via layer, via name, sep value], ...]]
     # Slt.h2_M4 in the source checks Via3 AND Via4; Via3 does not exist here, so
     # only the Via4 branch survives. Slt.h2_M5 keeps both outputs (Via4, TopVia1)
-    # under the same rule id, as in the source.
+    # under the same rule id, as in the source. Slt.h3 likewise covers both vias that
+    # land on TopMetal1, TopVia1 below it and TopVia2 above it.
     slt_metal_cfg = [
       ['M4', metal4_drw, metal4_slit, slt_recog_all, false,
        [['Slt.h2_M4', via4_drw, 'Via4', slt_h2_value]]],
@@ -79,7 +80,8 @@ if BEOL
        [['Slt.h2_M5', via4_drw, 'Via4', slt_h2_value],
         ['Slt.h2_M5', topvia1_drw, 'TopVia1', slt_h2_value]]],
       ['TM1', topmetal1_drw, topmetal1_slit, slt_recog_mim_all, true,
-       [['Slt.h3', topvia1_drw, 'TopVia1', slt_h3_value]]],
+       [['Slt.h3', topvia1_drw, 'TopVia1', slt_h3_value],
+        ['Slt.h3', topvia2_drw, 'TopVia2', slt_h3_value]]],
       ['TM2', topmetal2_drw, topmetal2_slit, slt_recog_all, false,
        [['Slt.h4', topvia2_drw, 'TopVia2', slt_h4_value]]]
     ]
@@ -140,11 +142,17 @@ if BEOL
       # Deviation: euclidian metric per deck house style; the source's
       # ext_enclosed force-overrides its metric to projection. Euclidian is
       # stricter only for diagonal geometry (identical on rectilinear layouts).
+      # enclosed() does not see the part of a slit that lies outside the metal; that
+      # part is a second output of the rule.
       logger.info("Executing rule Slt.f_#{slt_abbrev}")
       slt_f_l = slt_np.enclosed(slt_met, slt_f_value.um, euclidian)
       slt_f_l.output("Slt.f_#{slt_abbrev}",
                      "7.3. Slt.f_#{slt_abbrev} : Min. #{slt_abbrev} enclosure of #{slt_abbrev}:slit: #{slt_f_value} um")
+      slt_f_out = slt_np.not(slt_met)
+      slt_f_out.output("Slt.f_#{slt_abbrev}",
+                       "7.3. Slt.f_#{slt_abbrev} : Min. #{slt_abbrev} enclosure of #{slt_abbrev}:slit: #{slt_f_value} um")
       slt_f_l.forget
+      slt_f_out.forget
 
       # Rule Slt.g_{met}: Min. slit space to MIM is 0.6um (M5 and TM1 only).
       # Semantic-preserving simplification of the source tmp1/tmp3/tmp5 chain:
@@ -154,7 +162,8 @@ if BEOL
       # Uses the raw slit layer (pad slits included), as in the source.
       if slt_g_applies
         logger.info("Executing rule Slt.g_#{slt_abbrev}")
-        slt_g_sep = slt_met_slit.sep(mim_drw, slt_g_value.um, euclidian).polygons
+        # 1 dbu: at distance zero the polygon has no area and the marker would be dropped.
+        slt_g_sep = slt_met_slit.sep(mim_drw, slt_g_value.um, euclidian).polygons(1.dbu)
         slt_g_over = slt_met_slit.and(mim_drw)
         slt_g_l = slt_g_sep.join(slt_g_over)
         slt_g_l.output("Slt.g_#{slt_abbrev}",
@@ -165,13 +174,19 @@ if BEOL
       end
 
       # Rules Slt.h2_M4 / Slt.h2_M5 / Slt.h3 / Slt.h4: min. slit space to the
-      # via levels adjacent to the metal (0.3um for M4/M5, 1.0um for TM1/TM2)
+      # via levels adjacent to the metal (0.3um for M4/M5, 1.0um for TM1/TM2).
+      # sep() does not see a via that overlaps the slit; the overlap is a second
+      # output of the rule.
       slt_sep_rules.each do |slt_h_id, slt_via_lay, slt_via_name, slt_h_value|
         logger.info("Executing rule #{slt_h_id} (#{slt_abbrev}:slit to #{slt_via_name})")
         slt_h_l = slt_np.sep(slt_via_lay, slt_h_value.um, euclidian)
         slt_h_l.output(slt_h_id,
                        "7.3. #{slt_h_id} : Min. #{slt_abbrev}:slit space to #{slt_via_name}: #{slt_h_value} um")
+        slt_h_over = slt_np.and(slt_via_lay)
+        slt_h_over.output(slt_h_id,
+                          "7.3. #{slt_h_id} : Min. #{slt_abbrev}:slit space to #{slt_via_name}: #{slt_h_value} um")
         slt_h_l.forget
+        slt_h_over.forget
       end
 
       slt_np.forget

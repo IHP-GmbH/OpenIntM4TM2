@@ -5,14 +5,15 @@ Generate the density DRC unit testcase (`density.gds`) for the interposer,
 following the IHP-SG13G2 `testing/testcases/unit/` convention: one table GDS
 with intentional PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has four top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
   - density_viol        : expects {M4.j, M4Fil.h, M5.k, M5Fil.k, TM1.c, TM2.d,
-                                   LBE.i, Slt.i_M4}
+                                   LBE.i, Slt.i_M4, TFR.g}
   - density_clean       : all four metals at ~45% coverage, plus legal-side
-                          coverage for the two omission-tested rules: an LBE
-                          region at 19% (below the 20% LBE.i cap) and a
-                          100x100 M4 plate with 7% slit coverage (above the
-                          6% Slt.i_M4 minimum) -> expects {}
+                          coverage for the three omission-tested rules: an
+                          LBE region at 19% (below the 20% LBE.i cap), a
+                          ThinFilmRes region at 45% (below the 50% TFR.g cap)
+                          and a 100x100 M4 plate with 7% slit coverage (above
+                          the 6% Slt.i_M4 minimum) -> expects {}
   - density_sanity_viol : two prBoundary + two EdgeSeal boundary polygons of
                           differing areas -> expects {DEN.BND.1, DEN.BND.2,
                           DEN.BND.3}. This cell must be run with the extra
@@ -23,6 +24,13 @@ The layout has four top cells, each checked as a whole by run_regression.py:
                           metals at 45% -> expects {} (also run with
                           density_sanity=true; proves the DEN.BND.* rules do
                           not false-fire).
+  - density_window_viol / _limit, density_global_viol / _limit: stripes over the full
+    height, 0.1 % past a limit and at or 0.1 % inside it (COVERAGE_CELLS). They
+    cover the side of each global and window rule that density_viol does not. A
+    chip of one window that is outside a window limit is outside the global limit
+    too, so the _limit cell of the window rules still reports M4.k and M5.j.
+  - density_slit_viol / _limit: one, two and three 100 x 100 plates on Metal5,
+    TopMetal1 and TopMetal2 with 5.99 % and 6.01 % slits -> {Slt.i_M5, Slt.i_TM1, Slt.i_TM2}, {}
 
 Density bookkeeping (chip = prBoundary area):
   - density_viol chip is 800x800 (640000 um^2). M4 = 3 stripes 20x800 + one
@@ -69,10 +77,22 @@ L_M4_SLIT = (50, 24)
 L_M5 = (67, 0)
 L_TM1 = (126, 0)
 L_TM2 = (134, 0)
+L_M5_SLIT = (67, 24)
+L_TM1_SLIT = (126, 24)
+L_TM2_SLIT = (134, 24)
 L_LBE = (157, 0)
+L_TFR = (146, 0)
 L_TEXT = (63, 0)
 
 CHIP = 800.0         # chip edge for the single-window cells (um)
+
+# Coverage of Metal4, Metal5, TopMetal1 and TopMetal2 in percent.
+COVERAGE_CELLS = (
+    ("density_window_viol", (75.1, 24.9, 70.1, 24.9)),
+    ("density_window_limit", (74.9, 25.1, 70.0, 25.0)),
+    ("density_global_viol", (60.1, 34.9, 45.0, 45.0)),
+    ("density_global_limit", (60.0, 35.0, 45.0, 45.0)),
+)
 
 
 def _box(cell, idx, x0, y0, x1, y1):
@@ -90,6 +110,18 @@ def _stripes(cell, idx, x0, y0, y1, count, width, pitch):
         _box(cell, idx, x, y0, x + width, y1)
 
 
+def _coverage(cell, idx, percent):
+    """Cover `percent` of the chip with stripes over its full height, so that any
+    window that spans its width sees the same coverage. 25 um stripes are too
+    narrow to be a plate for Slt.i."""
+    width = round(percent * CHIP / 100.0, 3)
+    count = int(width // 25.0)
+    _stripes(cell, idx, 0.0, 0.0, CHIP, count, 25.0, 27.0)
+    rest = round(width - count * 25.0, 3)
+    if rest:
+        _box(cell, idx, count * 27.0, 0.0, count * 27.0 + rest, CHIP)
+
+
 def build():
     layout = db.Layout()
     layout.dbu = 0.001
@@ -102,6 +134,7 @@ def build():
     tm1 = layout.layer(*L_TM1)
     tm2 = layout.layer(*L_TM2)
     lbe = layout.layer(*L_LBE)
+    tfr = layout.layer(*L_TFR)
     tx = layout.layer(*L_TEXT)
 
     # ---- density_viol ----------------------------------------------------- #
@@ -133,6 +166,10 @@ def build():
     # LBE 30%: 800x240 box -> LBE.i (> 20%)
     _box(viol, lbe, 0.0, 0.0, CHIP, 240.0)
     _text(viol, tx, 10.0, 245.0, "LBE 30% -> LBE.i")
+
+    # ThinFilmRes 60%: 800x480 box -> TFR.g (> 50%)
+    _box(viol, tfr, 0.0, 0.0, CHIP, 480.0)
+    _text(viol, tx, 10.0, 485.0, "TFR 60% -> TFR.g")
 
     # ---- density_clean ---------------------------------------------------- #
     clean = layout.create_cell("density_clean")
@@ -170,6 +207,10 @@ def build():
     _box(clean, lbe, 0.0, 0.0, CHIP, 152.0)
     _text(clean, tx, 10.0, 157.0, "LBE 19% -> LBE.i legal")
 
+    # Legal ThinFilmRes coverage: 800x360 = 288000 um^2 = 45.0% < 50% cap.
+    _box(clean, tfr, 0.0, 0.0, CHIP, 360.0)
+    _text(clean, tx, 10.0, 365.0, "TFR 45% -> TFR.g legal")
+
     # ---- density_sanity_viol ---------------------------------------------- #
     # Needs -rd density_sanity=true. Two prBoundary boxes of clearly different
     # areas + two EdgeSeal boundary boxes; ~44% metal fill inside BOTH
@@ -204,6 +245,29 @@ def build():
 
     for lay in (m4, m5, tm1, tm2):
         _stripes(sanc, lay, 0.0, 0.0, 800.0, 18, 20.0, 45.0)
+
+    # ---- coverage just past, and just inside, each limit -------------------- #
+    metals = (("M4", m4), ("M5", m5), ("TM1", tm1), ("TM2", tm2))
+    for name, coverage in COVERAGE_CELLS:
+        cell = layout.create_cell(name)
+        _box(cell, prb, 0.0, 0.0, CHIP, CHIP)
+        for (metal, lay), percent in zip(metals, coverage):
+            _coverage(cell, lay, percent)
+        _text(cell, tx, 10.0, 795.0, f"{name}: M4, M5, TM1, TM2 at {coverage} %")
+
+    # ---- slits in a plate, just under and just over 6 % ---------------------- #
+    for name, length in (("density_slit_viol", 59.9), ("density_slit_limit", 60.1)):
+        cell = layout.create_cell(name)
+        _box(cell, prb, 0.0, 0.0, CHIP, CHIP)
+        _coverage(cell, m4, 45.0)
+        plates = ((m5, L_M5_SLIT, 1), (tm1, L_TM1_SLIT, 2), (tm2, L_TM2_SLIT, 3))
+        for lay, slit, count in plates:      # the metals differ in number
+            _coverage(cell, lay, 45.0)
+            for k in range(count):
+                y = 100.0 + 200.0 * k
+                _box(cell, lay, 600.0, y, 700.0, y + 100.0)
+                _box(cell, layout.layer(*slit), 645.0, y + 20.0, 655.0, y + 20.0 + length)
+        _text(cell, tx, 10.0, 795.0, f"{name}: {length / 10:.2f} % slits in a 100 x 100 plate")
 
     return layout
 

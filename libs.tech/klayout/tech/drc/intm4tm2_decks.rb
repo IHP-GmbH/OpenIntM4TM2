@@ -31,6 +31,7 @@ module IntM4TM2Decks
     'ubm_floor'       => '6_9_ubm_floor.drc',
     'sealring'        => '6_10_sealring.drc',
     'mim'             => '6_11_mim.drc',
+    'tfr'             => 'tfr.drc',
     'metalslits'      => '7_3_metalslits.drc',
     'lbe'             => '9_1_lbe.drc',
     'density'         => 'density.drc',

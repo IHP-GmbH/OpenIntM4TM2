@@ -9,7 +9,9 @@
   exact SG13G2 layer thicknesses and inter-metal spacings (they are identical in
   the base process); it is only shifted down by 3.42 um so Metal4 starts at the
   carrier surface instead of on top of the (absent) Metal1..Metal3 stack.
-  All values are public: SG13G2 process specification + the source XML above.
+  The carrier is high-resistivity Si (the Substrate material; see the README).
+  The BEOL values come from the SG13G2 process specification and the source
+  XML above.
   The carrier thickness (Substrate, Offset) is substrate.thickness_um in
   libs.tech/intm4tm2_stack.json, with its source.
 
@@ -26,7 +28,7 @@
       <Material Name="Via4" Type="Conductor" Permittivity="1" DielectricLossTangent="0" Conductivity="1660000.0" Color="deac5e"/>
       <Material Name="Passive" Type="Dielectric" Permittivity="6.6" DielectricLossTangent="0.0" Conductivity="0" Color="a0a0f0"/>
       <Material Name="SiO2" Type="Dielectric" Permittivity="4.1" DielectricLossTangent="0.0" Conductivity="0" Color="fffcad"/>
-      <Material Name="Substrate" Type="Semiconductor" Permittivity="11.9" DielectricLossTangent="0" Conductivity="2.0" Color="01e0ff"/>
+      <Material Name="Substrate" Type="Semiconductor" Permittivity="11.9" DielectricLossTangent="0" Conductivity="0.025" Color="01e0ff"/>
       <Material Name="AIR" Type="Dielectric" Permittivity="1.0" DielectricLossTangent="0.0" Conductivity="0" Color="d0d0d0"/>
       <Material Name="LOWLOSS" Type="Conductor" Permittivity="1" DielectricLossTangent="0" Conductivity="1E10" Color="ff0000"/>
       <Material Name="MIM_equiv" Type="Dielectric" Permittivity="16.87" DielectricLossTangent="0.0" Conductivity="0" Color="ff0000"/>

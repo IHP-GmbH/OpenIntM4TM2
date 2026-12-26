@@ -5,9 +5,10 @@ convention: small connectivity fixtures under `testcases/unit/` exercised throug
 the interposer LVS deck (`tech/lvs/intm4tm2.lvs`), so the deck is checked by the
 same runner path as sign-off.
 
-The interposer LVS deck is connectivity-only (labeled-net extraction, open/short
-detection, optional netlist match), so the regression checks the deck's textual
-verdict per fixture rather than a full device netlist compare.
+These fixtures cover the connectivity: labeled nets, opens and shorts, and the
+optional netlist match. The regression checks the deck's textual verdict for each.
+The devices are covered by `test_cmim_lvs.py` and `test_passive_lvs.py` in
+`intm4tm2_tests/`.
 
 ## Layout
 
@@ -19,6 +20,10 @@ testing/
         ├── lvs_clean.gds                     # VDD net + isolated FLOATPAD net (clean + match)
         ├── lvs_open.gds                      # VDD label split across disconnected nets (OPEN)
         ├── lvs_short.gds                     # VDD/SIG labels bridged on one net (SHORT)
+        ├── lvs_pad_cell.gds                  # pads and label in a placed cell, joined by a wire (clean + match)
+        ├── lvs_pad_cell_open.gds             # the same, the wire misses one pad (OPEN)
+        ├── lvs_pad_cell_short.gds            # a wire labeled SIG on a pad cell labeled VDD (SHORT)
+        ├── lvs_pad_cell_reference.cir        # reference netlist for the pad-cell fixture
         ├── lvs_clean_reference.cir           # reference netlist for the clean fixture
         └── gen_lvs_connectivity_testcase.py  # regenerates the .gds/.cir
 ```
@@ -26,11 +31,13 @@ testing/
 Each fixture is a self-contained top cell built from TopMetal2 pads joined through
 TopVia2 / TopMetal1, with net labels on `134/25`. The expected ("golden") verdict
 per fixture (open / short / clean+match) is declared in `run_regression.py:GOLDEN`.
+Each fixture runs with the deck variable `run_mode` at `flat` and at `deep`; the deck runs flat for both, so
+the verdict has to be the same.
 
 ## Usage
 
 ```bash
-# Run the regression (one klayout -b invocation per fixture):
+# Run the regression (two klayout -b invocations per fixture):
 python run_regression.py                 # all fixtures
 python run_regression.py --case open     # a single fixture
 

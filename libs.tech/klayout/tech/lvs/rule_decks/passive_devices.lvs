@@ -1,0 +1,380 @@
+# Copyright 2026 IHP PDK Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#==================================================
+# ---- INDUCTOR AND THIN FILM RESISTOR DEVICES ----
+#==================================================
+# Device classes, extractors and schematic reader for inductor2, inductor3 and
+# tfr. passive_extraction.lvs finds the devices and checks that they are whole.
+
+# A parameter is a size in um or a count.
+coil_params = { 'w' => :um, 's' => :um, 'd' => :um, 'nr_r' => :count }
+PASSIVE_DEVICES = {
+  'inductor2' => { element: 'L', noun: 'an inductor2', terminals: %w[LA LB], params: coil_params },
+  'inductor3' => { element: 'L', noun: 'an inductor3', terminals: %w[LA LB LC], params: coil_params },
+  'tfr' => { element: 'R', noun: 'a tfr', terminals: %w[PLUS MINUS], params: { 'w' => :um, 'l' => :um } }
+}.freeze
+
+# What the messages call a parameter
+PASSIVE_WORDS = {
+  'w' => 'width', 's' => 'space', 'd' => 'diameter', 'l' => 'length', 'nr_r' => 'number of turns'
+}.freeze
+
+# Sizes match within 0.02 um, twice the 0.005 um grid on each side, and counts
+# exactly. The 1e-6 um on top is for the last digits only.
+PASSIVE_TOLERANCE = { um: 0.02 + 1e-6, count: 0.0 }.freeze
+
+class DeviceCustomPassive < RBA::DeviceClass
+  def initialize(name)
+    super()
+    self.name = name
+    spec = PASSIVE_DEVICES[name]
+    spec[:terminals].each { |t| add_terminal(RBA::DeviceTerminalDefinition.new(t)) }
+    spec[:params].each_key { |p| add_parameter(RBA::DeviceParameterDefinition.new(p, PASSIVE_WORDS[p], 0, true)) }
+    # The first two terminals may be exchanged: the device is the same both ways.
+    equivalent_terminal_id(1, 0)
+    self.equal_parameters = spec[:params].map do |p, unit|
+      RBA::EqualDeviceParameters.new(parameter_id(p), PASSIVE_TOLERANCE[unit], 0.0)
+    end.reduce(:+)
+  end
+end
+
+# The sizes of a device from its shapes. Both the deck and the extractors use
+# this. KLayout hands an extractor the shapes of a device moved to its origin,
+# and only once for devices that look alike, so no result may depend on where
+# the device is.
+module PassiveShapes
+  # The PCell draws each turn this much further out than w + s.
+  STAGGER_UM = 0.01
+  # Widths and spaces of one coil may differ by this.
+  REGULAR_UM = 0.02
+  # A contact row of a film lies this close to the film's end and sides. The
+  # PCell needs 0.28 um at most: 0.07 um and half of one via pitch.
+  CONTACT_EDGE_UM = 0.3
+  # The cuts of a row lie no further apart than this, and one row reaches this
+  # far into the film: that edge distance and one cut. A second row reaches further.
+  CONTACT_GAP_UM = 0.3
+  ONE_ROW_UM = 0.5
+
+  # Sizes of a coil in um, or nil when its turns do not have one width and one
+  # space. Measured on a line through the middle, across the turns and not
+  # across the leads.
+  # box: marker less its rim, metal: the coil's metal, terminals: boxes on the rim
+  def self.coil(box, metal, terminals, dbu)
+    at = terminals[0].center
+    upright = [at.y - box.bottom, box.top - at.y].min < [at.x - box.left, box.right - at.x].min
+    mid = box.center
+    line = upright ? RBA::Box.new(box.left, mid.y - 1, box.right, mid.y + 1)
+                   : RBA::Box.new(mid.x - 1, box.bottom, mid.x + 1, box.top)
+    span = ->(b) { upright ? [b.left, b.right] : [b.bottom, b.top] }
+    crossed = (metal.merged & RBA::Region.new(line)).merged.each.map { |p| span.call(p.bbox) }.sort
+    return nil if crossed.empty? || crossed.size.odd?
+
+    turns = crossed.size / 2
+    widths = crossed.map { |a, b| (b - a) * dbu }
+    gaps = crossed.each_cons(2).map { |a, b| (b[0] - a[1]) * dbu }
+    inside = gaps.delete_at(turns - 1)
+    if turns == 1
+      # One turn has no space between turns: s is the space between its leads.
+      ends = terminals.map(&span).sort
+      gaps = [(ends[1][0] - ends[0][1]) * dbu + STAGGER_UM]
+    end
+    return nil if [widths, gaps].any? { |v| v.max - v.min > REGULAR_UM + 1e-6 }
+
+    { 'w' => widths.min, 's' => gaps.min - STAGGER_UM, 'd' => inside, 'nr_r' => turns }
+  end
+
+  # Sizes of a film in um, the via cuts at its two ends and how far they reach
+  # into it in um, or nil when the cuts are not a contact across each end. The
+  # ends lie on both sides of the widest space between cuts.
+  def self.film(box, cuts, dbu)
+    # Every box as [from, to] along the length and [from, to] across it
+    views = [->(b) { [b.left, b.right, b.bottom, b.top] }, ->(b) { [b.bottom, b.top, b.left, b.right] }]
+    _, view, ends = views.map do |v|
+      sorted = cuts.sort_by { |c| v.call(c)[0] }
+      steps = (1...sorted.size).map { |i| [v.call(sorted[i])[0] - sorted[0...i].map { |c| v.call(c)[1] }.max, i] }
+      space, i = steps.max || [0, 0]
+      [space, v, [sorted[0...i], sorted[i..-1]]]
+    end.max_by(&:first)
+    return nil if ends.any?(&:empty?)
+
+    from, to, left, right = view.call(box)
+    near = (CONTACT_EDGE_UM / dbu).round
+    apart = (CONTACT_GAP_UM / dbu).round
+    across = lambda do |row|
+      at = row.map { |c| view.call(c)[2..3] }.sort
+      at[0][0] - left <= near && right - at[-1][1] <= near && at.each_cons(2).all? { |a, b| b[0] - a[1] <= apart }
+    end
+    low, high = ends.map { |group| group.map { |c| view.call(c) } }
+    # The outer row lies at the end of the film, and the inner row, where the
+    # film's current enters, goes across it like the outer one.
+    outer = [low.map(&:first).min - from, to - high.map { |c| c[1] }.max]
+    rows = [[ends[0], 0, :min], [ends[0], 1, :max], [ends[1], 1, :max], [ends[1], 0, :min]].map do |group, side, pick|
+      at = group.map { |c| view.call(c)[side] }.send(pick)
+      group.select { |c| view.call(c)[side] == at }
+    end
+    return nil unless outer.max <= near && rows.all?(&across)
+
+    depth = [low.map { |c| c[1] }.max - from, to - high.map(&:first).min].max * dbu
+    [{ 'w' => (right - left) * dbu, 'l' => (to - from) * dbu }, ends, depth]
+  end
+end
+
+# The metal and the vias the PCells draw for a coil, inside the marker less its
+# rim. The turns are paths along the middle of the tracks, in the cell's own
+# coordinates: LA and LB at the bottom, x = 0 in the middle, in um.
+class CoilDrawing
+  # The path follows the PCell's outline within 0.02 um, for its rounding to the grid.
+  TOLERANCE_UM = 0.05
+  GRID_UM = 0.005
+  # Where the cell has the line 2 um inside its marker, and the first turn
+  LINE_Y_UM = 2.0
+  TURNS_Y_UM = 30.0
+  # A wire that ends on a pin may be wider than the lead. Its round end reaches
+  # half its width into the marker, 15 um for the widest metal without slits.
+  # The turns are as far again, and what joins two leads here is found before.
+  WIRE_Y_UM = 15.0
+  # TopVia2 cuts and the pitch of an array of them
+  CUT_PITCH_UM = 1.96
+
+  def initialize(name, sizes)
+    @w, @s, @d, @turns = sizes.values_at('w', 's', 'd', 'nr_r')
+    @tap = name == 'inductor3'
+    @paths = [[], []]
+    @landings = []
+    [-1, 1].each { |side| half(side) }
+    @paths[1] << [[0.0, LINE_Y_UM - 1], [0.0, ring(@turns - 1)[2]]] if @tap
+  end
+
+  # True when the metals and vias are the drawing. box: marker less its rim,
+  # terminal: a terminal's box, which tells the side the leads are on
+  def same?(box, terminal, metals, vias, dbu)
+    # A mirrored coil has its crossings the other way round and is as good.
+    [false, true].any? { |mirror| fits?(placed(box, terminal, mirror, dbu), box, metals, vias, dbu) }
+  end
+
+  private
+
+  def grid(um)
+    (um / GRID_UM + 0.001).floor * GRID_UM
+  end
+
+  # Turn i, 0 the inner one: half the length of a flat, half the distance
+  # between two flats, and the y of the bottom flat
+  def ring(i)
+    across = @d + 2 * i * (@w + @s + PassiveShapes::STAGGER_UM) + @w
+    [across / (2 * (1 + Math.sqrt(2))), across / 2, TURNS_Y_UM + (@turns - 1 - i) * (@w + @s) + @w / 2]
+  end
+
+  # From LA (side -1) or LB (side 1) through the turns to the middle of the outer one
+  def half(side)
+    via_x = grid(@w / Math.sqrt(2) + @s / 2) + grid(@s * 0.4143) + 2 * PassiveShapes::STAGGER_UM
+    lead_x = if @turns > 2 then via_x + @s + 1.5 * @w
+             elsif @tap then @w + @s
+             else (@w + @s) / 2
+             end
+    metal = @turns == 1 ? 1 : 0
+    path = [[side * lead_x, LINE_Y_UM - 1], [side * lead_x, ring(0)[2]]]
+    change = lambda do
+      @paths[metal] << path
+      @landings << path.last
+      metal = 1 - metal
+      path = [path.last]
+    end
+    change.call if metal.zero?
+
+    @turns.times do |i|
+      flat, reach, bottom = ring(i)
+      up = i.even? ? 1 : -1
+      first = up > 0 ? bottom : bottom + 2 * reach
+      last = first + up * 2 * reach
+      path += [[side * flat, first], [side * reach, first + up * (reach - flat)],
+               [side * reach, last - up * (reach - flat)], [side * flat, last]]
+      if i == @turns - 1
+        path << [0.0, last]
+        break
+      end
+      # Over to the other side and one turn out. One strand stays on TopMetal2,
+      # the other goes below it on TopMetal1.
+      _, next_reach, next_bottom = ring(i + 1)
+      next_y = up > 0 ? next_bottom + 2 * next_reach : next_bottom
+      slope = (next_y - last).abs / 2
+      below = side > 0
+      if below
+        path << [side * (via_x + @w / 2), last]
+        change.call
+      end
+      path += [[side * slope, last], [-side * slope, next_y]]
+      if below
+        path << [-side * (via_x + @w / 2), next_y]
+        change.call
+      end
+      side = -side
+    end
+    @paths[metal] << path
+  end
+
+  # The cell's coordinates to the layout's, in um and in dbu
+  def placed(box, terminal, mirror, dbu)
+    at = terminal.center
+    turned = [at.y - box.bottom, at.x - box.left, box.top - at.y, box.right - at.x].each_with_index.min[1]
+    # Leads at the bottom, left, top, right: turned by 0, 270, 180, 90 degrees
+    rotation = RBA::DCplxTrans.new(1.0 / dbu, [0, 270, 180, 90][turned], false, 0, 0)
+    rotation *= RBA::DCplxTrans.new(1.0, 180, true, 0, 0) if mirror
+    height = (turned.even? ? box.height : box.width) * dbu
+    middle = rotation * RBA::DPoint.new(0, LINE_Y_UM + height / 2)
+    RBA::DCplxTrans.new(box.center.x - middle.x, box.center.y - middle.y) * rotation
+  end
+
+  def fits?(place, box, metals, vias, dbu)
+    core = RBA::Region.new(box)
+    slack = (TOLERANCE_UM / dbu).round
+    landings = @landings.map do |x, y|
+      RBA::Region.new(RBA::DBox.new(x - @w / 2, y - @w / 2, x + @w / 2, y + @w / 2).transformed(place).to_itype(1.0))
+    end
+    wires = RBA::Region.new(RBA::DBox.new(-1e5, LINE_Y_UM - 1, 1e5, WIRE_Y_UM).transformed(place).to_itype(1.0))
+    pads = landings.reduce(RBA::Region.new, :+)
+    same_metal = metals.zip(@paths).all? do |metal, paths|
+      drawn = RBA::Region.new(paths.map { |p| track(p).transformed(place).to_itype(1.0) })
+      drawn = ((drawn + pads) & core).merged
+      (metal - drawn.sized(slack) - wires).is_empty? && (drawn.sized(-slack) - metal).is_empty?
+    end
+    cuts = ((@w + 0.02) / CUT_PITCH_UM + 0.001).floor**2
+    same_metal && vias.count == cuts * landings.size &&
+      landings.all? { |landing| vias.inside(landing).count == cuts }
+  end
+
+  def track(points)
+    RBA::DPath.new(points.map { |x, y| RBA::DPoint.new(x, y) }.uniq, @w).polygon
+  end
+end
+
+# On layer 0 the marker, then the shapes the terminals are on. The deck hands over
+# only devices PassiveShapes could measure, so the sizes are never nil here.
+class PassiveExtractor < RBA::GenericDeviceExtractor
+  def initialize(name)
+    super()
+    self.name = name
+    @name = name
+  end
+
+  def setup
+    layer_names.each { |layer| define_layer(layer, "#{@name} #{layer}") }
+    register_device_class(DeviceCustomPassive.new(@name))
+  end
+
+  def get_connectivity(_layout, layers)
+    conn = RBA::Connectivity.new
+    layers.each { |layer| conn.connect(layers[0], layer) }
+    conn
+  end
+
+  # terminals: [layer, polygon] in the order of the device's terminals
+  def make_device(sizes, terminals)
+    device = create_device
+    sizes.each { |p, value| device.set_parameter(p, value) }
+    terminals.each_with_index { |(layer, polygon), i| define_terminal(device, i, layer, polygon) }
+  end
+end
+
+class CoilExtractor < PassiveExtractor
+  def layer_names
+    %w[marker topmetal1_ends topmetal2_ends metal]
+  end
+
+  def extract_devices(layer_geometry)
+    marker, first, second, metal = layer_geometry.map(&:merged)
+    return if marker.is_empty?
+
+    terminals = first.each.map { |p| [1, p] } + second.each.map { |p| [2, p] }
+    make_device(PassiveShapes.coil(marker.bbox, metal, terminals.map { |_, p| p.bbox }, dbu), terminals)
+  end
+end
+
+class FilmExtractor < PassiveExtractor
+  def layer_names
+    %w[marker cuts]
+  end
+
+  def extract_devices(layer_geometry)
+    marker, cuts = layer_geometry.map(&:merged)
+    return if marker.is_empty?
+
+    sizes, ends, = PassiveShapes.film(marker.bbox, cuts.each.map(&:bbox), dbu)
+    make_device(sizes, ends.map { |group| [1, RBA::Polygon.new(group[0])] })
+  end
+end
+
+#=========== SCHEMATIC READER ===========
+
+# Accepted forms, sizes with a unit suffix or in metres:
+# - L1 LA LB inductor2 w=6u s=3u d=90u nr_r=2
+# - L2 LA LB LC inductor3 w=6u s=3u d=90u nr_r=2
+# - R1 PLUS MINUS tfr w=5u l=20u
+class PassiveReader < MIMCAPReader
+  def parse_element(line, element)
+    return super unless %w[L R].include?(element)
+
+    parts = parse_element_components(line)
+    words = parts.strings
+    spec = PASSIVE_DEVICES[words.last.to_s.downcase]
+    return super unless spec && spec[:element] == element
+
+    data = RBA::ParseElementData.new
+    data.model_name = words.last.downcase
+    data.net_names = words[0..-2]
+    data.parameters = parts.parameters
+    data.value = 0.0
+    data
+  end
+
+  def element(circuit, ele, name, model, value, nets, params)
+    mdl = model.to_s.downcase
+    spec = PASSIVE_DEVICES[mdl]
+    return super unless spec && spec[:element] == ele
+
+    device_name = "#{ele}#{name}"
+    terminals = spec[:terminals]
+    if nets.size != terminals.size
+      error("Netlist ERROR: #{device_name} is #{spec[:noun]}, which has #{terminals.size} terminals " \
+            "(#{terminals.join(', ')}), but the netlist connects #{nets.size}.")
+    end
+    given = params.map { |k, v| [k.downcase, v] }.to_h
+    missing = spec[:params].keys - given.keys
+    unless missing.empty?
+      words = missing.map { |p| "#{PASSIVE_WORDS[p]} #{p}" }.join(', ')
+      error("Netlist ERROR: #{device_name} is #{spec[:noun]}, but the netlist does not give its #{words}.")
+    end
+    times = %w[m mf mult].find { |word| given.fetch(word, 1) != 1 }
+    if times
+      error("Netlist ERROR: #{device_name} is #{spec[:noun]} with #{times}=#{format('%g', given[times])}. The LVS " \
+            "compares each device on its own, so give each one its own line, without #{times}.")
+    end
+
+    device = circuit.create_device(device_class(circuit.netlist, mdl), name)
+    terminals.zip(nets) { |t, net| device.connect_terminal(t, net) }
+    spec[:params].each { |p, unit| device.set_parameter(p, unit == :um ? given[p] * 1e6 : given[p]) }
+    true
+  end
+
+  private
+
+  # One class for each model of a netlist
+  def device_class(netlist, model)
+    @passive_classes ||= {}
+    @passive_classes[[netlist, model]] ||= DeviceCustomPassive.new(model).tap { |c| netlist.add(c) }
+  end
+end
+
+device_spice_reader = RBA::NetlistSpiceReader.new(PassiveReader.new)

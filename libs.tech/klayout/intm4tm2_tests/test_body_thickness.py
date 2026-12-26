@@ -4,6 +4,9 @@ Every copy of its values in this PDK is checked against the key here:
 - the substrate and offset of the two EM stackups that model the carrier (the
   _nosub variants replace the carrier by design and are left out);
 - the Palace backside ground sheet;
+- the carrier conductivity of the two EM stackups that model the carrier,
+  against CARRIER_CONDUCTIVITY_S_PER_M below, since the key holds no
+  conductivity;
 - the metal z bounds and the oxide and silicon materials in all four EM stackups;
 - the passivation over the attach plane in all four EM stackups: where the
   SiO2 slab ends and where the Passive slab starts and ends, and its material;
@@ -58,6 +61,10 @@ ITF = ROOT / "libs.tech/parasitics/itf/intm4tm2_typ.itf"
 
 # The EM files write four decimals.
 EM_TOL_UM = 1e-4
+# The IntM4TM2 carrier is high-resistivity Si, 4 kOhm.cm. The key has no
+# conductivity field, so the EM copies are checked, exactly, against this
+# value; it goes when the key gains one.
+CARRIER_CONDUCTIVITY_S_PER_M = 0.025
 
 # The template's copper layers, top down; each dielectric between two of them is
 # the oxide between their metals.
@@ -127,6 +134,8 @@ def _em(xml_path):
         if "Permittivity" in m.attrib:
             found[f"{m.attrib['Name']} Permittivity"] = float(m.attrib["Permittivity"])
             found[f"{m.attrib['Name']} DielectricLossTangent"] = float(m.attrib["DielectricLossTangent"])
+        if "Conductivity" in m.attrib:
+            found[f"{m.attrib['Name']} Conductivity"] = float(m.attrib["Conductivity"])
     layers = {l.attrib["Name"]: (float(l.attrib["Zmin"]), float(l.attrib["Zmax"]))
               for l in root.iter("Layer")}
     return found, layers
@@ -164,8 +173,21 @@ def _em_disagreements(xml_path, key, label, carrier, backside_sheet=False):
         found["BACKSIDEGND Zmin"], found["BACKSIDEGND Zmax"] = layers["BACKSIDEGND"]
     if carrier:
         want["Substrate Thickness"] = want["Substrate Offset"] = sub["thickness_um"]
-        want["Substrate Permittivity"] = sub["epsilon_r"]
-        want["Substrate DielectricLossTangent"] = sub["loss_tangent"]
+        # The carrier's material is read through its slab, so a slab that stops
+        # using the Substrate material is caught.
+        material = found.get("Substrate Material")
+        for what, value in (("Permittivity", sub["epsilon_r"]),
+                            ("DielectricLossTangent", sub["loss_tangent"])):
+            found[f"Substrate {what} (carrier)"] = found.get(f"{material} {what}")
+            want[f"Substrate {what} (carrier)"] = value
+        # Compared exactly: EM_TOL_UM is a length tolerance and means nothing in S/m.
+        conductivity = found.get(f"{material} Conductivity")
+        if conductivity is None:
+            out.append(f"{label}: Substrate Conductivity missing, "
+                       f"CARRIER_CONDUCTIVITY_S_PER_M says {CARRIER_CONDUCTIVITY_S_PER_M:g}")
+        elif conductivity != CARRIER_CONDUCTIVITY_S_PER_M:
+            out.append(f"{label}: Substrate Conductivity is {conductivity:g}, "
+                       f"CARRIER_CONDUCTIVITY_S_PER_M says {CARRIER_CONDUCTIVITY_S_PER_M:g}")
     if backside_sheet:
         want["BACKSIDEGND Zmin"] = want["BACKSIDEGND Zmax"] = -sub["thickness_um"]
     for what, value in want.items():
@@ -557,6 +579,19 @@ MUTATIONS = [
      "openems INTM4TM2.xml: SiO2 Permittivity"),
     ("palace", [('Permittivity="11.9"', 'Permittivity="11.7"')],
      "palace INTM4TM2.xml: Substrate Permittivity"),
+    # The carrier at the SG13G2 die-substrate value.
+    ("openems", [('Conductivity="0.025"', 'Conductivity="2.0"')],
+     "openems INTM4TM2.xml: Substrate Conductivity"),
+    ("palace", [('Conductivity="0.025"', 'Conductivity="2.0"')],
+     "palace INTM4TM2.xml: Substrate Conductivity"),
+    # A drift smaller than EM_TOL_UM still counts: conductivity is compared exactly.
+    ("palace", [('Conductivity="0.025"', 'Conductivity="0.0251"')],
+     "palace INTM4TM2.xml: Substrate Conductivity"),
+    # The carrier slab no longer uses the Substrate material.
+    ("palace", [(SUB, SUB.replace('Material="Substrate"', 'Material="SiO2"'))],
+     "palace INTM4TM2.xml: Substrate Permittivity"),
+    ("openems", [(SUB, SUB.replace('Material="Substrate"', 'Material="SiO2"'))],
+     "openems INTM4TM2.xml: Substrate Conductivity"),
     # The passivation: where the oxide slab ends, the nitride slab, its material.
     ("openems", [(SIO2_SLAB, SIO2_SLAB.replace("12.3103", "12.8103"))],
      "openems INTM4TM2.xml: SiO2 Zmax"),

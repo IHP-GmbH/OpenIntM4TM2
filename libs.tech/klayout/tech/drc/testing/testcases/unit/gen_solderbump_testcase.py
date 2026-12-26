@@ -5,7 +5,11 @@ Generate the Solder Bump DRC unit testcase (`solderbump.gds`) for the interposer
 following the IHP-SG13G2 `testing/testcases/unit/` convention: one table GDS with
 intentional PASS / FAIL structures labeled by text on layer 63/0.
 
-The layout has two top cells, each checked as a whole by run_regression.py:
+The layout has these top cells, each checked as a whole by run_regression.py:
+  - solderbump_flush_side_viol, solderbump_flush_all_viol : TopMetal2 with the
+    outline of the opening, on one side or all round -> {Padb.c}
+  - solderbump_on_seal_viol : an opening half on EdgeSeal, one inside it and one
+    that touches it -> {Padb.d}
   - solderbump_viol : one violating structure per rule
                       -> expects {Padb.a, Padb.b, Padb.c, Padb.d, Padb.f}
   - solderbump_clean: near-limit legal versions -> expects {}
@@ -185,6 +189,25 @@ def build():
     tm2_cover_box(clean, tm2, cxc - PAD / 2.0, cyc - PAD / 2.0,
                   cxc + PAD / 2.0, cyc + PAD / 2.0, TM2_ENC)
     text(clean, tx, circ_left, PAD + 8.0, "Padb.b PASS (60 circle, 70 space)")
+
+    # ===== TopMetal2 with the outline of the opening: one side, or all ===== #
+    for name, side in (("solderbump_flush_side_viol", True),
+                       ("solderbump_flush_all_viol", False)):
+        cell = layout.create_cell(name)
+        draw_opening(cell, sbump + [tm2], octagon_points(0.0, 0.0, PAD, OCT_C))
+        if side:
+            strip(cell, tm2, -TM2_ENC, -TM2_ENC, PAD / 2.0, PAD + TM2_ENC)
+        text(cell, tx, 0.0, PAD + 15.0, "Padb.c FAIL (TopMetal2 flush)")
+
+    # ===== Padb.d on EdgeSeal itself ===== #
+    cell = layout.create_cell("solderbump_on_seal_viol")
+    for x, x0, x1, label in ((0.0, PAD / 2, PAD + 20.0, "half on EdgeSeal"),
+                             (300.0, -20.0, PAD + 20.0, "inside EdgeSeal"),
+                             (600.0, PAD, PAD + 10.0, "touches EdgeSeal")):
+        draw_opening(cell, sbump, octagon_points(x, 0.0, PAD, OCT_C))
+        tm2_cover_box(cell, tm2, x, 0.0, x + PAD, PAD, TM2_ENC)
+        strip(cell, es, x + x0, -20.0, x + x1, PAD + 20.0)
+        text(cell, tx, x, PAD + 25.0, f"Padb.d FAIL ({label})")
 
     return layout
 

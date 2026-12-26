@@ -45,6 +45,7 @@ libs.tech/klayout/
 │   │       ├── 6_9_solderbump.drc   # deck: solderbump
 │   │       ├── 6_10_sealring.drc    # deck: sealring
 │   │       ├── 6_11_mim.drc         # deck: mim
+│   │       ├── tfr.drc              # deck: tfr (thin film resistor)
 │   │       ├── 7_3_metalslits.drc   # deck: metalslits
 │   │       ├── 9_1_lbe.drc          # deck: lbe
 │   │       ├── density.drc          # deck: density (opt-in, full-chip only)
@@ -53,10 +54,12 @@ libs.tech/klayout/
 │   │       ├── run_regression.py    # runner: deck vs golden expectation per top cell
 │   │       └── testcases/unit/      # <table>.gds + gen_<table>_testcase.py per rule table
 │   ├── lvs/                         # Layout vs Schematic
-│   │   ├── intm4tm2.lvs             # Top runset; loads the two rule decks
+│   │   ├── intm4tm2.lvs             # Top runset; loads the rule decks
 │   │   ├── run_lvs.py               # CLI driver
 │   │   ├── rule_decks/
 │   │   │   ├── layers_definitions.lvs
+│   │   │   ├── mimcap_*.lvs         # cap_cmim: classes, extraction
+│   │   │   ├── passive_*.lvs        # inductor2, inductor3, tfr: classes, extraction
 │   │   │   └── connectivity.lvs     # Metal-stack connectivity extraction
 │   │   └── testing/                 # LVS connectivity unit tests (IHP lvs/testing/ convention)
 │   │       ├── run_regression.py    # runner: deck verdict vs golden per fixture
@@ -142,8 +145,9 @@ group; cancel or finish a run before closing its dialog or exiting KLayout.
 LVS deck output is buffered until completion, so a quiet live log is not a
 completion or failure signal. `run.log` records the command, input hashes, scope
 and runner output. PASS is restricted to the selected scope, not fabrication
-signoff. LVS models the drawing/pin metal stack and MIM devices; filler `/22`,
-slits `/24`, resistor and inductor extraction are **not** covered electrically.
+signoff. LVS models the drawing/pin metal stack, the MIM capacitor, the inductors
+and the thin film resistor; filler `/22`, slits `/24` and the resistance or inductance
+of the wires are **not** covered electrically.
 
 ### Shared invocation contract (menu, Mosaic and automation)
 
@@ -154,13 +158,13 @@ to `libs.tech/klayout`; `<python>` must supply `klayout.db`.
 
 ```text
 <python> tech/drc/run_drc.py --path carrier.gds --topcell TOP --run_dir NEW_DIR --run_mode flat --mp 1 --threads 2 --density --density_sanity
-<python> tech/lvs/run_lvs.py --layout carrier.gds --topcell TOP --netlist intended_interposer.cir --run_dir NEW_DIR --run_mode deep
+<python> tech/lvs/run_lvs.py --layout carrier.gds --topcell TOP --netlist intended_interposer.cir --run_dir NEW_DIR --run_mode flat
 ```
 
 | Check | Evidence | Verdict and scope |
 | --- | --- | --- |
 | Interposer DRC | `<layout-stem>_<top>_full.lyrdb` for multiple decks; `<layout-stem>_<top>_<deck>.lyrdb` for one | Exit 0: no markers in requested rules. 1: markers found, or the run was refused before any deck ran (see the log). 2: no verdict; a deck crashed, a report is missing or unreadable, an option was not recognised, or the run failed unexpectedly (see the log). |
-| Interposer LVS | `<layout-stem>.lvsdb`, `<layout-stem>_extracted.cir`, `<layout-stem>.log` | Exit 0: scoped completed PASS; 1: open/short/reference mismatch; 2: invalid input, execution error, incomplete evidence or zero labeled nets. |
+| Interposer LVS | `<layout-stem>.lvsdb`, `<layout-stem>_extracted.cir`, `<layout-stem>.log` | Exit 0: scoped completed PASS; 1: open/short/device error/reference mismatch; 2: invalid input, execution error, incomplete evidence or zero labeled nets. |
 | Assembly DRC | ADK-owned runner/report | Separate check, not provided by these PDK menus. |
 | Assembly LVS | Assembly contract plus its runner/report | Separate check, not a synonym for interposer netlist comparison. |
 
@@ -204,6 +208,7 @@ available decks and what they check:
 | `solderbump` | 6.9.1 | Solder-bump opening size, pitch, enclosure, shape |
 | `sealring` | 6.10 | Seal ring integrity, ring and Passiv ring widths, corners, uniqueness, outside structures, via enclosure, design metal to the ring, boundary distance |
 | `mim` | 6.11 | MIM capacitor: width, space, enclosures, per-device min/max area, via coverage, total area |
+| `tfr` | - | Thin film resistor: film width and length window, space, Via4 enclosure by the film and by Metal5, space to Metal4 (its global density, TFR.g, is in `density`) |
 | `metalslits` | 7.3 | Slit size/coverage on wide metal plates |
 | `lbe` | 9.1 | Local back etch size, spacing, keep-outs |
 | `density` | - | Global/local metal, slit and LBE density (opt-in) |
@@ -357,8 +362,8 @@ rule. `python/drc_margins.py` runs a copy of the deck with each minimum-distance
 `python/drc_margins.json` widened by a window (25% of the rule value, between 50 nm and
 5 um) and lists per rule the floor, the thinnest distance inside the window, the margin
 in nm and as a share of the floor, the number of pairs inside the window, and its
-location, smallest margin first. A rule the deck flags whatever the distance (a pad or
-Passiv opening or a MIM not wholly on its metal, a slit over a MIM) reads "flagged" and
+location, smallest margin first. A rule the deck flags whatever the distance (a shape
+not wholly on its metal, or over a layer it must keep clear of) reads "flagged" and
 comes first; `flagged_shapes` in `margins.json` counts those shapes. The rules it does
 not measure (exact sizes, maxima, areas, derived geometry, shapes) are listed with the
 reason, and on a layout without a seal ring the rules measured only against it read "no
@@ -386,15 +391,57 @@ net (e.g. a cap without its via) fails the compare. Reference netlists may
 write the device as `C1 PLUS MINUS cap_cmim w=10u l=5u m=1` or in the
 value-first form `C1 PLUS MINUS 75f $[cap_cmim] w=10u l=5u m=1`.
 
+The LVS also extracts `inductor2`, `inductor3` and `tfr`, by the shapes their PCells
+draw, at 0, 90, 180 or 270 degrees. The netlist writes them as
+
+```text
+L1 LA LB inductor2 w=6u s=3u d=90u nr_r=2
+L2 LA LB LC inductor3 w=6u s=3u d=90u nr_r=2
+R1 PLUS MINUS tfr w=5u l=20u
+```
+
+with every size stated; a missing size or terminal stops the run with exit code 2. The
+sizes are measured on the layout and must agree within 0.02 um, the turns exactly. `LA`
+and `LB` may be exchanged, and `PLUS` and `MINUS`; `LC` may not. The Xschem symbols write
+these lines when Xschem makes an LVS netlist.
+
+The metal of a coil joins its terminals. So that they stay separate nets, the LVS takes
+the coil's metal inside the marker (IND 27/0) out of the nets and checks its shape: the
+metal must be what the PCell draws for the sizes measured, within 0.05 um, and each place
+where the PCell puts a via array must hold as many cuts as it draws, with none elsewhere.
+Where the cuts lie inside such a place is not checked. A cut
+track, a missing or moved via array, joined turns, or a wire or via anywhere but at a
+terminal is reported as `Device ERROR` and fails the run, also without a netlist. So does
+a net label on the coil's metal: labels belong on the wires at the terminals. A `tfr` fails
+the same way when its film is not one rectangle, when its contacts are not across both ends
+of the film, or when it has more than one row of contacts at an end: the rows cover film, so
+the resistor is shorter than its `l`. Draw it with `contactRows` 1. The netlist lists each
+device on its own line; `m`, `mf` or `mult` other than 1 is refused. Other parameters that
+the lines above do not show are ignored.
+
+Three limits. A marker without pins is not a device, its metal stays an ordinary wire. A
+wire on a terminal may be wider than the lead and reach up to 15 um into the marker, but
+a via on it must stay within 2 um of the marker's edge. Metal4 that touches or crosses a
+film is not found by the LVS; the DRC finds it (TFR.e).
+
+A label on the text layer of a metal (50/25, 67/25, 126/25, 134/25) names a net of
+the whole layout, in a placed cell too. Do not put port names of a reusable cell
+there: placed on different nets, the cell gives opens and shorts.
+
 ```bash
 python tech/lvs/run_lvs.py --layout=<your_layout.gds>                          # connectivity-only
 python tech/lvs/run_lvs.py --layout=<your_layout.gds> --netlist=<ref.spice>    # with schematic compare
 ```
 
+`run_lvs.py` exits with 0 when the LVS passes, with 1 when it found something wrong in the
+layout or a difference to the netlist, and with 2 when it could not decide: the netlist
+cannot be read, the run stopped, or no net has a label. An exit code of 2 says nothing
+about the layout.
+
 Other options: `--run_dir` (default: a timestamped `lvs_run_*` subdir under the
-current directory), `--topcell`, `--run_mode` (`flat` or `deep`; default
-`deep`), `--no_top_lvl_pins`, `--combine_devices` (merge parallel devices into
-one with summed `m` before compare), `--verbose`.
+current directory), `--topcell`, `--run_mode` (`flat` or `deep` are accepted, but the
+deck runs flat whatever it says), `--no_top_lvl_pins`, `--combine_devices` (merge
+parallel devices into one with summed `m` before compare), `--verbose`.
 
 ## PCell library: `python/intm4tm2_pycell_lib`
 
@@ -412,15 +459,31 @@ Cells:
 |---|---|---|
 | `CuPillarPad` | `diameter` (Passiv opening, default `35u` = Table 6.1 Option 1), `passEncl` (TopMetal2 enclosure, default `7.5u`), `addFillerEx` (`nil`/`t`) | TopMetal2 134/0, dfpad:pillar 41/35 and Recog:pillar 99/35 at pad size; Passiv:pillar 9/35 at the opening; optional nofill circles on the interposer metal stack. 256-point circles, the discretization the assembly flow and the copperpillar DRC tolerances assume. |
 | `SolderBumpPad` | `diameter` (Passiv opening, default `60u` = Padb.a), `passEncl` (TopMetal2 enclosure, default `10u` = Padb.c), `addFillerEx` (`nil`/`t`) | The `CuPillarPad` drawing on the solder-bump purposes: TopMetal2 134/0, dfpad:sbump 41/36 and Recog:sbump 99/36 at pad size; Passiv:sbump 9/36 at the opening; the same optional nofill circles and 256-point circles. `intm4tm2_tests/test_sbump_pad.py` places it through `bump_mirror` and runs the solderbump, copperpillar, pad and UBM-floor decks on the result: clean at the 130 um pitch, Padb.b alone at 125 um. |
-| `cmim` | `w`, `l` (plate size, default `6.99u`), `C`/`Calculate` (capacitance-driven sizing via the `CbCap` callback; the default `Calculate='w&l'` recomputes `w`/`l` from `C` -- pass `Calculate='C'` to pin `w`/`l`) | MIM 36/0 plate of `w` x `l`; Metal5 67/0 bottom plate (Mim.c enclosure 0.6); TopMetal1 126/0 top plate; Vmim 129/0 via array (0.42 vias, 0.84 spacing, Mim.d enclosure 0.36); TEXT 63/0 labels. Ported from the SG13G2 open PDK `cmim`; `intm4tm2_tests/test_cmim_pcell.py` pins it XOR-identical to the upstream cell (`PDK_ROOT`-gated oracle) and the `mim` DRC deck runs clean on its output. |
+| `cmim` | `w`, `l` (plate size, default `6.99u`; a size off the 5 nm grid, narrower than 1.14 um (MIM.a), or below 1.30 um2 (MIM.f) or above 5625 um2 (MIM.g) in area draws nothing and prints why; the checks are in `intm4tm2_pycell_lib/ihp/cmim_limits.py`, which needs no KLayout; its `cmim_capacitance(w_um, l_um)` gives the capacitance of the `cap_cmim` ngspice model at that size in the typical corner, 74.41 fF at the default, and the tests hold it to ngspice. The dialog's `C` estimate adds `cmim_lwd` (0.01 um) to w and to l, as the SG13G2 callback does, and reads about 0.3 % higher, 74.62 fF at the default), `C`/`Calculate` (capacitance-driven sizing via the `CbCap` callback; the default `Calculate='w&l'` recomputes `w`/`l` from `C` -- pass `Calculate='C'` to pin `w`/`l`) | MIM 36/0 plate of `w` x `l`; Metal5 67/0 bottom plate (Mim.c enclosure 0.6); TopMetal1 126/0 top plate; Vmim 129/0 via array (0.42 vias, 0.84 spacing, Mim.d enclosure 0.36); terminals `PLUS` on TopMetal1 pin 126/2 and `MINUS` on Metal5 pin 67/2, each as large as its plate; TEXT 63/0 labels, the names of the terminals among them. Ported from the SG13G2 open PDK `cmim`; `intm4tm2_tests/test_cmim_pcell.py` pins it XOR-identical to the upstream cell (`PDK_ROOT`-gated oracle) and the `mim` DRC deck runs clean on its output. |
+| `tfr` | `w`, `l` (film width and length on the 5 nm grid; default `2.5u` x `3.5u`, the smallest; a value outside 2.5 to 20 um wide or 3.5 to 100 um long, or off the grid, draws nothing and prints why), `contactRows` (Via4 rows per terminal, default `1`, a whole number, at least 1, reduced until the two Metal5 terminals keep the Metal5 space their size calls for: M5.e, or M5.f once both pass 10 um; the LVS takes only `1`) | ThinFilmRes 146/0 film of `w` x `l`, current along `l`; at each end Via4 66/0 rows up to a Metal5 67/0 landing, flush with the film across the width and 0.2 um past its end, terminal `PLUS` at the bottom and `MINUS` at the top, each on Metal5 pin 67/2 and as large as its landing; no Metal4; TEXT labels with the names of the terminals, `tfr` and `r=` with R = 25 Ohm/sq x `l` / (`w` + 0.02 um). The rule values come from `interposer_tech_default.json`, the file the DRC reads. A tool gets the same size check, without KLayout, from `tfr_refusal` in `intm4tm2_pycell_lib/ihp/tfr_limits.py` |
 | `bondpad` | `shape` (`octagon`/`square`/`circle`, default `octagon`), `padType` (`bondpad`/`probepad`), `diameter` (default `80u`), `topMetal` (`TM1`/`TM2`), `bottomMetal` (`4`/`5`/`TM1`), `stack` (`nil`/`t`), `addFillerEx` (`nil`/`t`), `passEncl`, `hwquota` | Top-metal pad (TopMetal2 134/0 or TopMetal1 126/0) with a Passiv 9/0 opening inset by the enclosure (`Pas_c`, or `passEncl` for `probepad`). `bondpad` draws a dfpad 41/0 marker over the pad so bond-pad rules apply -- the deliberate complement of `CuPillarPad`, which rides the pillar purpose to avoid them; `probepad` draws none. `stack='t'` adds Metal4/Metal5/TopMetal1 rings tied together with Via4 66/0, TopVia1 125/0 and TopVia2 133/0 arrays; `addFillerEx='t'` adds nofill exclusion on the interposer metals. Reduced from the SG13G2 open PDK `bondpad` to the passive BEOL stack (no FEOL layers); `intm4tm2_tests/test_bondpad_pcell.py` pins the drawn layer set and proves no base-PDK layer leaks. |
 | `sealring` | `l`, `w` (outline size in X and Y, strings such as `5000.000u` on the 5 nm grid, each at least 114.25 um; the whole outline, unlike the SG13G2 `sealring` whose `l`/`w` leave out its edge box), `addSlit` (`nil`/`t`) | Origin at the outline's lower-left corner. EdgeSeal.boundary 39/4 fills the outline (the sealring boundary; the fab adds the scribe outside it). The ring is drawn as the open SG13G2 magic seal-ring generator draws it, 30 um inside the outline: EdgeSeal 39/0 plus Metal4 50/0, Metal5 67/0, TopMetal1 126/0 and TopMetal2 134/0, 3.5 um wide on the straight sides (Seal.a); Via4 66/0, TopVia1 125/0 and TopVia2 133/0 as continuous rings 1.30 um from the outer edge (Seal.c1/c2/c3 widths, Seal.d offset); a Passiv 9/0 ring 4.2 um wide (Seal.e) and 3.0 um outside it, above the 1.00 Seal.f floor. Each corner is a four-step Manhattan staircase in a Seal.k square, the same piece turned at every corner. `addSlit='t'` cuts the metals at the middle of the left side by their minimum space (Mn.e, TM1.b, TM2.b) and the via rings by 2.81 um; EdgeSeal and Passiv stay closed. TEXT 63/0 labels give the registration size and area, and the PDK version as `PDK version: intm4tm2 <version>`, with ` (local changes)` after it in a checkout whose tracked files differ from its commit. The label names no commit, so two commits of one version draw one layout; `CHANGELOG.md` says when the version rises, and `intm4tm2_pycell_lib/ihp/pdk_version.py` where the version comes from (an install that drops `.git` keeps `pyproject.toml` at its top). Widths and spaces are read from `tech/drc/rule_decks/interposer_tech_default.json`; a missing or off-grid value, or a bad outline or flag, leaves the cell empty. `intm4tm2_tests/test_sealring_pcell.py` checks the geometry, XORs it against the rings of the reference interposer layouts in `libs.ref/intm4tm2_examples`, measures the slit, runs the default decks on it and the seal deck with the presence rules on it and on every example ring, and fills a carrier with it (fill stays inside prBoundary and the ring interior; the seal, filler and density decks pass). |
+| `inductor2`, `inductor3` | `w` (default `2u`, 2 to 29.99 um), `s` (`2.1u`, at least 2.1 um), `d` (inner diameter, flat to flat; at least the minimum for the chosen `w`, `s` and `nr_r`), all three in steps of 10 nm, `nr_r` (turns; default 1 for `inductor2`, 2 and always even for `inductor3`), `blockqrc`, `subE`; a size outside these limits draws nothing and prints why; `lEstim` and `rEstim` are shown, not used | Octagonal spiral on TopMetal2 134/0, the crossings on TopMetal1 126/0 through TopVia2 133/0; IND drawing, pin and text; NoRCX when `blockqrc` is set; LBE when `subE` is set; nofill on Metal4, Metal5, TopMetal1 and TopMetal2. Ported from the SG13G2 open PDK cells of the same names; the front-end and Metal1 to Metal3 shapes are left out. A tool gets the size check, without KLayout, from `inductor_refusal` in `intm4tm2_pycell_lib/ihp/inductor_limits.py`. Not finished: see the known gaps below. |
 
 The cmim device is supported across the full stack: ngspice simulation model
 with corners (`../ngspice/models/`, subckt `cap_cmim`), xschem symbol
 (`../xschem/intm4tm2_pr/cap_cmim.sym`, KiCad counterpart specified in
 `../kicad/symbols/README.md`), LVS device extraction (`cap_cmim`, see LVS
 above) and the complete MIM rule table in the `mim` DRC deck.
+
+The tfr device ships its PCell, its rule table in the `tfr` DRC deck and its LVS
+extraction. Its Xschem symbol is `../xschem/intm4tm2_pr/tfr.sym`; its ngspice model, `../ngspice/models/resistors_mod.lib`,
+has one nominal value, assumed, not confirmed, and `tfr_resistance(w_um, l_um)` in
+`intm4tm2_pycell_lib/ihp/tfr_limits.py` gives the same. The Metal4 fill generator
+keeps fill the TFR.e space off the film.
+
+Known gaps of `inductor2` and `inductor3`:
+
+- The SG13G2 cells come with a parameter callback that this port does not carry yet. In SG13G2 it holds `w`, `s` and `nr_r` within their limits, rounds an odd `nr_r` down for `inductor3`, holds `d` between its minimum and 1000 um, and recomputes `lEstim` and `rEstim`. Here the cell refuses a size outside its limits instead of changing it, so after raising `w`, `s` or `nr_r` a larger `d` may have to be entered; the message states the smallest. `lEstim` and `rEstim` keep the values of the default size.
+- In both PDKs the estimates come from closed forms. The current-sheet expression for an octagonal spiral overstates the inductance of spirals this small by tens of percent against full-wave EM on the interposer stack, and `rEstim` uses one sheet resistance for every metal and leaves out TopVia2. No LVS rule or model reads them. For a value to design with, simulate the drawn cell with the EM stackups under `../palace` or `../openems`.
+- There is no simulation model and no DRC rule set of their own yet (the SG13G2 IND rules have no interposer counterpart). `intm4tm2_pycell_lib/ihp/inductor_values.py` calculates the low-frequency inductance and the DC resistance between `LA` and `LB` from the drawn geometry, for a coil alone and without metal on the backside. The resistances it uses are assumed, not confirmed. It says nothing about RF.
+- `subE` draws LBE under the spiral; at the default size it is smaller than the LBE minimum width and area. Whether a substrate etch under an inductor is offered on the interposer is not settled.
+- `intm4tm2_tests/test_inductor_pcell.py` checks the drawing (grid, layers, terminals, diameter label) and runs the DRC on sizes at the limits, except with `subE`.
 
 Programmatic use (headless):
 
@@ -563,7 +626,7 @@ python -m pytest -q -m "" intm4tm2_tests/test_verification_menu.py \
 
 # DRC rule-deck unit tests (IHP testcases/ convention): run the regression on the
 # committed testcase GDS. One table per rule deck (via4, metaln, mim, copperpillar,
-# solderbump, sealring, fillers, metalslits, lbe, pad, offgrid, angle, density, ...);
+# solderbump, sealring, fillers, metalslits, lbe, tfr, pad, offgrid, angle, density, ...);
 # each table has a <table>_viol and a <table>_clean top cell compared against the
 # GOLDEN expectations. Regenerate a testcase with its gen_*.py before editing it.
 python tech/drc/testing/run_regression.py                 # all tables

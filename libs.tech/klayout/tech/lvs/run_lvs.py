@@ -17,20 +17,22 @@
 
 """Run IntM4TM2 interposer LVS (KLayout).
 
-The LVS deck extracts metal-stack connectivity, MIM capacitor devices
-(cap_cmim, from the MIM/Vmim layers between Metal5 and TopMetal1), names
-nets from text labels, and checks label consistency (opens/shorts). A
+The LVS deck extracts metal-stack connectivity, MIM capacitors (cap_cmim,
+from the MIM/Vmim layers between Metal5 and TopMetal1), inductors (inductor2,
+inductor3) and thin film resistors (tfr), names nets from text labels, and checks label consistency (opens/shorts). A
 reference netlist is optional: when provided, KLayout's netlist compare
 runs in addition to the label checks. Reference netlists carry cap_cmim
 devices as 'C1 <top> <btm> cap_cmim w=.. l=.. m=..' (the value-first
-'C1 <top> <btm> <value> $[cap_cmim] w=.. l=..' form is accepted too).
+'C1 <top> <btm> <value> $[cap_cmim] w=.. l=..' form is accepted too), and
+'L1 <LA> <LB> inductor2 w=.. s=.. d=.. nr_r=..', 'L2 <LA> <LB> <LC> inductor3
+w=.. s=.. d=.. nr_r=..' and 'R1 <PLUS> <MINUS> tfr w=.. l=..'.
 
 The command line is parsed with the standard library ``argparse`` (no
 third-party dependency, so a standalone PDK checkout runs as-is); invoke
 with ``--help`` for the full option list.
 
 Exit 0 means the requested scoped check completed and passed, 1 means
-completed checks found an open, short or reference mismatch, and 2 means
+completed checks found an open, a short, a faulty device or a reference mismatch, and 2 means
 invalid input, execution failure, incomplete evidence or an empty label census.
 """
 
@@ -282,7 +284,7 @@ def result_exit_code(output, reference):
             output.count("No schematic provided - connectivity check only") != int(not reference)):
         raise RuntimeError("Missing or inconsistent interposer reference-comparison result")
     expected = ("INCONCLUSIVE" if not labeled else
-                "FAIL" if opens or shorts or mismatched else "PASS")
+                "FAIL" if opens or shorts or mismatched or "Device ERROR:" in output else "PASS")
     if status != expected:
         raise RuntimeError("Interposer LVS verdict contradicts its population/findings")
     return {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}[status]
@@ -433,8 +435,9 @@ if __name__ == "__main__":
         help="Name of the top cell to be used.",
     )
     parser.add_argument(
-        "--run_mode", default="deep",
-        help="Allowed KLayout mode (flat, deep) [default: deep].",
+        "--run_mode", default="flat",
+        help="flat or deep; both are accepted and the deck runs flat "
+             "[default: flat].",
     )
     parser.add_argument(
         "--no_top_lvl_pins", action="store_true",

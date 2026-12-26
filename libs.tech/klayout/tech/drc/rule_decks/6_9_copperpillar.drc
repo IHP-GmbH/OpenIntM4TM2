@@ -72,7 +72,8 @@ if BEOL
   padc_c_value = fetch_rule(drc_rules, 'Padc_c')
   # Tolerance accounts for polygon discretization of circular shapes (~1nm at 256 points)
   padc_c_tol = 0.01  # 10nm tolerance for circle-approximated enclosure
-  padc_c_l1 = cu_pillarpad.enclosed(topmetal2, padc_c_value.um - padc_c_tol, projection).polygons
+  # 1 dbu: at distance zero the polygon has no area and the marker would be dropped.
+  padc_c_l1 = cu_pillarpad.enclosed(topmetal2, padc_c_value.um - padc_c_tol, projection).polygons(1.dbu)
   padc_c_l2 = dfpad_pillar.and(passiv_pillar).not(topmetal2)
   padc_c = padc_c_l1.join(padc_c_l2)
   padc_c.output('Padc.c', "6.9.2. Padc.c : Min. TopMetal2 (within dfpad) enclosure of CuPillarPad is #{padc_c_value} um")
@@ -83,9 +84,14 @@ if BEOL
   # Rule Padc.d: Min. CuPillarPad space to EdgeSeal is 30 um
   logger.info('Executing rule Padc.d')
   padc_d_value = fetch_rule(drc_rules, 'Padc_d')
+  # The separation does not see an opening that overlaps the ring; the overlap is a
+  # second output of the rule.
   padc_d = cu_pillarpad.separation(edgeseal, padc_d_value.um, euclidian)
   padc_d.output('Padc.d', "6.9.2. Padc.d : Min. CuPillarPad space to EdgeSeal is #{padc_d_value} um")
+  padc_d_over = cu_pillarpad.and(edgeseal)
+  padc_d_over.output('Padc.d', "6.9.2. Padc.d : Min. CuPillarPad space to EdgeSeal is #{padc_d_value} um")
   padc_d.forget
+  padc_d_over.forget
 
   # Rule Padc.e (CuPillarPad pitch): NOT checked in this deck.
   # It is redundant with Padc.b by construction: pitch - pad_size equals the

@@ -298,6 +298,3 @@ class MIMCAPReader < RBA::NetlistSpiceReaderDelegate
     canonical_model(field) == 'cap_cmim'
   end
 end
-
-# Reader instance used by the connectivity deck for schematic parsing
-mim_spice_reader = RBA::NetlistSpiceReader.new(MIMCAPReader.new)

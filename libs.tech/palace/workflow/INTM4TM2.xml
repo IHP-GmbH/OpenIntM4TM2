@@ -8,8 +8,9 @@
   M4..TM2 block keeps the SG13G2 layer thicknesses and inter-metal spacings and
   is shifted down by 3.42 um relative to the base process. The carrier backside
   is terminated with a ground sheet (BACKSIDEGND), following the
-  Palace convention for a bounded substrate. All values are public. The carrier
-  thickness (Substrate, Offset, BACKSIDEGND) is substrate.thickness_um in
+  Palace convention for a bounded substrate. The carrier is high-resistivity
+  Si (the Substrate material; see the openEMS README). The carrier thickness
+  (Substrate, Offset, BACKSIDEGND) is substrate.thickness_um in
   libs.tech/intm4tm2_stack.json, with its source.
 
   Copyright 2025 IHP PDK Authors. Licensed under the Apache License, Version 2.0.
@@ -25,7 +26,7 @@
       <Material Name="Via4" Type="Conductor" Permittivity="1" DielectricLossTangent="0" Conductivity="1660000.0" Color="deac5e"/>
       <Material Name="Passive" Type="Dielectric" Permittivity="6.6" DielectricLossTangent="0.0" Conductivity="0" Color="a0a0f0"/>
       <Material Name="SiO2" Type="Dielectric" Permittivity="4.1" DielectricLossTangent="0.0" Conductivity="0" Color="fffcad"/>
-      <Material Name="Substrate" Type="Semiconductor" Permittivity="11.9" DielectricLossTangent="0" Conductivity="2.0" Color="01e0ff"/>
+      <Material Name="Substrate" Type="Semiconductor" Permittivity="11.9" DielectricLossTangent="0" Conductivity="0.025" Color="01e0ff"/>
       <Material Name="AIR" Type="Dielectric" Permittivity="1.0" DielectricLossTangent="0.0" Conductivity="0" Color="d0d0d0"/>
       <Material Name="LOWLOSS" Type="Resistor" Rs="1E-3" Color="ff0000"/>
       <Material Name="Vmim" Type="Conductor" Permittivity="1" DielectricLossTangent="0" Conductivity="2191000.0" Color="ffe6bf"/>

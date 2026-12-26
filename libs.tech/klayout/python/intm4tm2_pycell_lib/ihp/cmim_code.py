@@ -20,6 +20,7 @@ __version__ = '$Revision: #3 $'
 from cni.dlo import *
 from .utility_functions import *
 from .geometry import *
+from .cmim_limits import cmim_refusal
 
 class cmim(DloGen):
 
@@ -59,6 +60,11 @@ class cmim(DloGen):
         # process parameter values entered by user
         self.w = Numeric(params['w']) * 1e6
         self.l = Numeric(params['l']) * 1e6
+        # A plate the DRC would reject is not drawn, and not clamped either:
+        # a clamped plate would carry a capacitance nobody asked for.
+        refusal = cmim_refusal(self.w, self.l)
+        if refusal is not None:
+            raise ValueError(refusal)
         self.C = eng_string(CbCapCalc('C', 0, params['l'], params['w'], 'cmim'))
 
     def genLayout(self):
@@ -78,7 +84,7 @@ class cmim(DloGen):
         y2 = self.ycont_cnt
 
         # The via-array extent alone can leave TopMetal1 narrower than the
-        # TM1.a minimum width: at w = l = 1.14 um it lands on 1.26 um, which
+        # TM1.a minimum width: on an axis at 1.14 um it lands on 1.26 um, which
         # our own DRC deck (5_22_topmetal1.drc, TM1_a = 1.64) rejects. Grow
         # the box symmetrically to TM1_a in each direction independently, so
         # a rectangular cmim only widens on the axis that is short.
@@ -102,18 +108,24 @@ class cmim(DloGen):
         self.bottomMetal = Rect(Layer('Metal5'), bottomMetalBBox)
         self.topMetal= Rect(Layer('TopMetal1'), topMetalBBox)
 
-        self.createPins()
+        labell = min(self.l, self.w)/10.0
+        self.createPins(labell)
 
         # now draw the label
         labeltext = 'c='+self.C
-        labell = min(self.l, self.w)/10.0
         labelpos = Point(self.w/2, self.l/2)
         dbCreateLabel(self, Layer('TEXT'), labelpos, labeltext, 'lowerCenter', 'R90', Font.EURO_STYLE, labell)
         dbCreateLabel(self, Layer('TEXT'), labelpos, 'cmim', 'upperCenter', 'R90', Font.EURO_STYLE, labell)
 
-    def createPins(self):
-        self.addPin('PLUS', 'PLUS', self.topMetal.getBBox(), Layer('TopMetal1','pin'))
-        self.addPin('MINUS', 'MINUS', self.bottomMetal.getBBox(), Layer('Metal5','pin'))
+    def createPins(self, height):
+        # The rim around the TopMetal1 plate is bottom plate only, so MINUS is
+        # named there. PLUS is named a quarter up the plate, clear of the text
+        # with the value. Both texts are on TEXT: the LVS takes net names from
+        # the text purpose of the metals.
+        MkPin(self, 'PLUS', 0, self.topMetal.getBBox(), Layer('TopMetal1','pin'))
+        MkPin(self, 'MINUS', 1, self.bottomMetal.getBBox(), Layer('Metal5','pin'))
+        for name, y in (('PLUS', GridFix(self.l/4)), ('MINUS', -self.techparams['Mim_c']/2)):
+            dbCreateLabel(self, Layer('TEXT'), Point(self.w/2, y), name, 'centerCenter', 'R0', Font.EURO_STYLE, height)
 
     def generateVias(self):
         cont_over = self.techparams['Mim_d']

@@ -103,6 +103,7 @@
         "Pad.i": "presence or shape",
         "Padc.f": "presence or shape",
         "Padb.f": "presence or shape",
+        "MIM.e.NoVia": "presence or shape",
         "MIM.h": "presence or shape",
         "LBE.h": "presence or shape",
         "Slt.e_M4": "presence or shape",
@@ -121,6 +122,7 @@
         "topmetal1filler": "fill, placed at the generator's clearance by construction",
         "topmetal2filler": "fill, placed at the generator's clearance by construction",
         "sealring": "seal ring geometry, not a margin of the design",
-        "density": "coverage, in the density report"
+        "density": "coverage, in the density report",
+        "tfr": "thin film resistor rules, not measured yet"
     }
 }

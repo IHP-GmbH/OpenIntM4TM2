@@ -22,17 +22,20 @@ A clean DRC run writes no markers, so it says nothing about margins. This tool r
 copy of the interposer deck in which each minimum-distance rule of drc_margins.json is
 widened by a window W, and records per rule the thinnest distance the check finds
 inside that window, where it is, and how many edge pairs fall inside it. The margin is
-that distance minus the floor, the threshold the main DRC applies. The list puts the
+that distance minus the floor, the threshold the main DRC applies. The distance of a
+pair is the one between its two edges, segment to segment. The list puts the
 flagged rules first (below), then the smallest margin.
 
 The copy holds intm4tm2.drc, intm4tm2_decks.rb and rule_decks/. In it the tool raises
 the table's keys in interposer_tech_default.json and puts an output hook at the top of
-the main deck. The original deck is not touched. Most rules are measured at their output.
+the main deck. The original deck is not touched. Most rules are measured at their output;
+where such a rule also outputs polygons, the overlap its distance check does not see (a
+slit or a via partly off its metal, an LBE on a pad), those count as its flagged shapes.
 The few whose deck output is polygons (TAPS below) are measured on the deck's own lines,
 found from the line that outputs the rule: the edge pairs of the check are recorded
 before its .polygons, and the shapes of the branch the deck joins to it, which it flags
-whatever the distance (an opening or a MIM not wholly on its metal, a slit over a MIM, a pad opening on
-EdgeSeal),
+whatever the distance (an opening, a MIM or a TopVia1 or TopVia2 cut not wholly on its
+metal, a slit over a MIM, a pad opening or an LBE on EdgeSeal),
 are counted as the rule's flagged shapes. The copy fails unless each of those lines is
 found exactly once and in that shape. The hook keeps only the thinnest pair of each
 table rule and drops every output, since a raised key can also move the derived geometry
@@ -72,17 +75,31 @@ FORMAT = 1
 # The rules whose deck output is polygons, by name as the deck writes it (Ruby, so the
 # slit loop's name interpolates), and their deck file. The deck's lines for each are a
 # contract: "<join>.output('<name>', ...)", "<join> = <check>.join(<branch>)" with a
-# variable on each side, and "<check> = <expr>.polygons", each a line of its own, the
-# last two with no '#' (no comment, no interpolation). In the copy the check records
+# variable on each side, and "<check> = <expr>.polygons" or ".polygons(1.dbu)", which
+# keeps a pair at distance zero, each a line of its own, the last two with no '#' (no
+# comment, no interpolation). In the copy the check records
 # the edge pairs of <expr> and the join counts the shapes of <branch>.
 TAPS = {
+    "TV1.c": "5_21_topvia1.drc",
+    "TV1.d": "5_21_topvia1.drc",
+    "TV2.c": "5_24_topvia2.drc",
+    "TV2.d": "5_24_topvia2.drc",
     "Pas.c": "5_27_passiv.drc",
     "Padc.c": "6_9_copperpillar.drc",
     "Padb.c": "6_9_solderbump.drc",
     "Pad.d": "6_9_pad.drc",
     "MIM.c": "6_11_mim.drc",
     "Slt.g_#{slt_abbrev}": "7_3_metalslits.drc",
+    "LBE.d": "9_1_lbe.drc",
 }
+# The table rules that output polygons beside their edge pairs: the overlap the check does
+# not see, a line of its own under the same rule name. They need no tap, and a new rule of
+# this kind takes this form. Here the tool holds the deck to the list, both ways.
+OVERLAPS = frozenset({
+    "Slt.f_M4", "Slt.f_M5", "Slt.f_TM1", "Slt.f_TM2",
+    "Slt.h2_M4", "Slt.h2_M5", "Slt.h3", "Slt.h4",
+    "MIM.d", "Padc.d", "Padb.d", "LBE.e.dfPad", "LBE.e.Passiv",
+})
 
 # Put at the top of the copy's main deck. A table rule's edge pairs are scanned for
 # the thinnest one; every output is then dropped, so the copy writes no markers.
@@ -94,6 +111,7 @@ $margin_names = {}
 $margin_found = {}
 $margin_tapped = {}
 $margin_flagged = {}
+$margin_overlaps = {}
 class DRC::DRCLayer
   def output(*args)
     name = args[0].to_s
@@ -102,14 +120,21 @@ class DRC::DRCLayer
     nil
   end
 
+  # A rule may output polygons beside its edge pairs: the shapes the deck flags
+  # whatever the distance. The tool refuses one that is not in OVERLAPS, and one that
+  # outputs nothing else, which gets no entry in $margin_found.
   def margin_record(name)
     data = self.data
+    if data.is_a?(RBA::Region)
+      $margin_overlaps[name] = true
+      return margin_branch(name)
+    end
     unless data.is_a?(RBA::EdgePairs)
       raise "drc_margins: #{name} gives #{data.class.name}, not edge pairs"
     end
     entry = ($margin_found[name] ||= { 'pairs' => 0, 'min_dbu' => nil, 'at_dbu' => nil })
     data.each do |pair|
-      distance = pair.distance
+      distance = margin_distance(pair.first, pair.second)
       entry['pairs'] += 1
       next unless entry['min_dbu'].nil? || distance < entry['min_dbu']
       entry['min_dbu'] = distance
@@ -117,6 +142,32 @@ class DRC::DRCLayer
       entry['at_dbu'] = [center.x, center.y]
     end
     self
+  end
+
+  # The distance between the two edges of a pair, segment to segment: the least
+  # distance from an end of one edge to the other. A check pairs edges that face each
+  # other and do not cross, so that is the whole distance, 0 where they touch or
+  # overlap; an edge the check clips to a point counts as its one end.
+  # Computed here, in floats: EdgePair#distance reads 0 when an edge is a point, and
+  # Edge#euclidian_distance, which measures to a point, reads 0 from an edge that is
+  # a point; on integer edges both round to a dbu.
+  def margin_distance(a, b)
+    ax1, ay1, ax2, ay2 = a.x1.to_f, a.y1.to_f, a.x2.to_f, a.y2.to_f
+    bx1, by1, bx2, by2 = b.x1.to_f, b.y1.to_f, b.x2.to_f, b.y2.to_f
+    [margin_point_to_edge(ax1, ay1, bx1, by1, bx2, by2),
+     margin_point_to_edge(ax2, ay2, bx1, by1, bx2, by2),
+     margin_point_to_edge(bx1, by1, ax1, ay1, ax2, ay2),
+     margin_point_to_edge(bx2, by2, ax1, ay1, ax2, ay2)].min
+  end
+
+  # The distance from the point (px, py) to the nearest point of the edge from
+  # (x1, y1) to (x2, y2), a point when the two ends are one.
+  def margin_point_to_edge(px, py, x1, y1, x2, y2)
+    dx = x2 - x1
+    dy = y2 - y1
+    span = dx * dx + dy * dy
+    t = span == 0 ? 0.0 : (((px - x1) * dx + (py - y1) * dy) / span).clamp(0.0, 1.0)
+    Math.hypot(x1 + t * dx - px, y1 + t * dy - py)
   end
 
   # On the tapped lines of the copy: the check records its pairs (its output then
@@ -139,7 +190,8 @@ FINISH = """
 # drc_margins: what the hook saw.
 File.write($margin_out, JSON.generate({ 'dbu' => dbu, 'names' => $margin_names.keys,
                                         'found' => $margin_found, 'seal' => $margin_seal,
-                                        'flagged' => $margin_flagged }))
+                                        'flagged' => $margin_flagged,
+                                        'overlaps' => $margin_overlaps.keys }))
 """
 
 
@@ -160,6 +212,12 @@ def _nm(value_um):
     return round(value_um * 1000)
 
 
+def _margin_text(value_nm):
+    """A margin in nm as the table prints it: to the thousandth of a nm the record keeps,
+    without trailing zeros, so that no margin is cut to six digits."""
+    return f"{value_nm + 0.0:.3f}".rstrip("0").rstrip(".")  # + 0.0: never "-0"
+
+
 def _tap(text, name, deck):
     """text, the source of deck, with the lines of rule name tapped (see TAPS)."""
     def line(pattern, shape, note=""):
@@ -174,7 +232,7 @@ def _tap(text, name, deck):
     output = line(rf"^[ \t]*(?P<join>\w+)\.output\([ \t]*{quoted}", f"<join>.output('{name}'")
     join = line(rf"^[ \t]*{output['join']} = (?P<check>\w+)\.join\((?P<branch>\w+)\)[ \t]*$",
                 f"{output['join']} = <check>.join(<branch>)", " with no '#'")
-    check = line(rf"^[ \t]*{join['check']} = [^#\n]+(?P<polygons>\.polygons)[ \t]*$",
+    check = line(rf"^[ \t]*{join['check']} = [^#\n]+(?P<polygons>\.polygons(?:\(1\.dbu\))?)[ \t]*$",
                  f"{join['check']} = <expr>.polygons", " with no '#'")
     # Inserted from the end of the text back, so neither moves the other's offset.
     for at, tap in sorted([(join.end("branch"), f'.margin_branch("{name}")'),
@@ -262,7 +320,9 @@ def measure(layout, out_dir, topcell="TOP", threads=1, table_path=TABLE, drc_dir
             workdir=None, env=None):
     """Measure the margins of layout; write margins.json and margins.txt to out_dir and
     return the record. Raises when a table rule never reached the hook (a renamed rule,
-    a deck left out), so a rule cannot drop out of the list silently."""
+    a deck left out) or reached it with polygons only, and when the rules that output
+    polygons are not those of OVERLAPS, so a rule cannot drop out of the list, or lose
+    its overlap, silently."""
     table = load_table(table_path)
     tech_values = json.loads((Path(drc_dir) / "rule_decks" / TECH_JSON).read_text())["rules"]
     with tempfile.TemporaryDirectory(dir=workdir) as tmp:
@@ -272,12 +332,17 @@ def measure(layout, out_dir, topcell="TOP", threads=1, table_path=TABLE, drc_dir
 
     # A rule that reached its output was recorded, at the output or, since the output
     # reads the join and the join the check, on its tapped check; so every table rule
-    # past this check has its entry in seen["found"], which _rows reads directly.
+    # past this check has its entry in seen["found"], which _rows reads directly. A rule
+    # that only outputs polygons has none.
     names = set(seen["names"])
-    missing = sorted(set(table["rules"]) - names)
+    missing = sorted(set(table["rules"]) - set(seen["found"]))
     if missing:
         raise RuntimeError(f"rules of drc_margins.json the deck no longer measures: "
                            f"{', '.join(missing)}")
+    changed = sorted(OVERLAPS & set(table["rules"]) ^ set(seen["overlaps"]))
+    if changed:
+        raise RuntimeError(f"rules that output polygons beside their edge pairs in OVERLAPS "
+                           f"or in the deck, not in both: {', '.join(changed)}")
     record = {
         "format": FORMAT, "layout": Path(layout).name, "topcell": topcell,
         "seal_ring": seen["seal"],
@@ -301,8 +366,8 @@ def format_table(record):
              f"{window['min_nm']} nm and at most {window['max_nm']} nm.",
              "A rule with nothing inside its window reads \">= W nm\". A negative margin is a",
              "violation the main DRC reports too, and so is a rule that reads \"flagged\": the",
-             "deck flags its shapes whatever the distance (an opening or a MIM not wholly on",
-             "its metal, a slit over a MIM).", ""]
+             "deck flags its shapes whatever the distance (a shape not wholly on its metal, or",
+             "over a layer it must keep clear of).", ""]
     if not record["seal_ring"]:
         lines[-1:-1] = ["The layout has no seal ring, so the rules measured against it measure "
                         "nothing."]
@@ -311,7 +376,7 @@ def format_table(record):
     for row in record["rules"]:
         measured = row["margin_nm"] is not None
         status = ("flagged" if row["flagged_shapes"] else row["unmeasured"] or
-                  (f"{row['margin_nm']:g}" if measured
+                  (_margin_text(row["margin_nm"]) if measured
                    else f">= {round(row['window_um'] * 1000)}"))
         plain = measured and not row["flagged_shapes"] and not row["unmeasured"]
         body.append((row["rule"], f"{row['floor_um']:.3f}",

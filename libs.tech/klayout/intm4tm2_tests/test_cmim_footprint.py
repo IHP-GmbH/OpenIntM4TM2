@@ -44,6 +44,7 @@ The PCell steps skip cleanly when the klayout binary is not available (the
 PCell registers through pya, so it needs a batch run).
 """
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -61,6 +62,15 @@ LIBS_TECH = Path(__file__).resolve().parents[2]
 PYTHON_DIR = REPO_KLAYOUT / "python"
 FOOTPRINT_DIR = LIBS_TECH / "kicad" / "footprints" / "intm4tm2.pretty"
 GEN_SCRIPT = LIBS_TECH / "kicad" / "scripts" / "cmim_footprint_gen.py"
+TECH_JSON = LIBS_TECH / "klayout" / "python" / "intm4tm2_pycell_lib" / "intm4tm2_tech.json"
+CMIM_LIMITS = LIBS_TECH / "klayout" / "python" / "intm4tm2_pycell_lib" / "ihp" / "cmim_limits.py"
+
+
+def _cmim_limits():
+    spec = importlib.util.spec_from_file_location("cmim_limits_by_path", CMIM_LIMITS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 KLAYOUT_BIN = shutil.which("klayout")
 
@@ -84,6 +94,23 @@ EXPECTED_FAMILY = {
 # Committed members whose pads are checked against a fresh PCell run. One
 # small (100 fF) and one large (1 pF) member exercise different via arrays.
 PARITY_MEMBERS = ["CMIM_100fF", "CMIM_1pF"]
+
+
+def _footprint_gen():
+    spec = importlib.util.spec_from_file_location("cmim_footprint_gen_by_path", GEN_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("w_um, l_um, m", [(6.99, 6.99, 1), (12.5, 8.0, 1), (10.0, 5.0, 3)])
+def test_the_footprint_shows_the_pdk_capacitance(w_um, l_um, m):
+    """The generator keeps its own copy of the formula (it runs without the
+    PDK's Python path); hold it to cmim_capacitance, which the ngspice test
+    holds to the model."""
+    gen = _footprint_gen()
+    shown = gen.cmim_capacitance_fF(w_um, l_um, gen.load_tech(str(TECH_JSON)), m)
+    assert shown == pytest.approx(m * _cmim_limits().cmim_capacitance(w_um, l_um) * 1e15, rel=1e-12, abs=0)
 
 
 def cap_model_fF(w_um):
@@ -433,7 +460,8 @@ def test_committed_footprints_match_pcell():
 def test_small_footprints_match_pcell():
     # Under 2.40 um the via array alone leaves TopMetal1 below the TM1.a width,
     # and the PCell grows the plate per axis; the footprint must follow.
-    sizes = {"nearmin": (1.14, 1.14), "narrow": (2.0, 4.0)}
+    # 1.14 x 1.145 um is the smallest plate the cell draws (MIM.a, MIM.f).
+    sizes = {"nearmin": (1.14, 1.145), "narrow": (2.0, 4.0)}
     with tempfile.TemporaryDirectory() as tmp:
         out_dir = Path(tmp)
         footprints = {}
@@ -525,3 +553,44 @@ def test_cap_mode_reproduces_family_member(member):
         f"--cap {_nominal_from_name(member)} -> w={w_cap} l={l_cap} must equal "
         f"the committed {member} w={w_fam} l={l_fam}: --cap and --family must "
         f"share one grid-snap (round-to-nearest), never diverge")
+
+
+@pytest.mark.parametrize("w, l", [(1.14, 1.14), (100.0, 100.0), (1.003, 2.0), (1.1449, 1.145)])
+def test_generator_refuses_what_the_pcell_refuses(w, l, tmp_path):
+    """--w/--l refuse, unsnapped, a size the cell draws nothing for."""
+    mod_path = tmp_path / "refused.kicad_mod"
+    result = subprocess.run(
+        [sys.executable, str(GEN_SCRIPT), "--w", f"{w}u", "--l", f"{l}u", "--out", str(mod_path)],
+        capture_output=True, text=True, timeout=120)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stderr.strip() == _cmim_limits().cmim_refusal(w, l)
+    assert not mod_path.exists()
+
+
+@pytest.mark.parametrize("cap, refused", [("2.14f", True), ("2.1408f", False), ("2.15f", False)])
+def test_cap_mode_writes_only_plates_the_pcell_draws(cap, refused, tmp_path):
+    """2.14 fF solves to the 1.14 um square, under MIM.f; from about 2.1408 fF
+    the solver rounds to 1.145 um, the smallest square the cell draws."""
+    mod_path = tmp_path / "c.kicad_mod"
+    result = subprocess.run(
+        [sys.executable, str(GEN_SCRIPT), "--cap", cap, "--out", str(mod_path)],
+        capture_output=True, text=True, timeout=120)
+    if refused:
+        assert result.returncode == 2, result.stdout + result.stderr
+        assert "w=l=1.14um, which the cmim cell does not draw" in result.stderr, result.stderr
+        assert _cmim_limits().cmim_refusal(1.14, 1.14) in result.stderr
+        assert not mod_path.exists()
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "w=l=1.145um" in result.stdout, result.stdout
+
+
+def test_generator_runs_from_a_copy_for_the_family(tmp_path):
+    """Only a size check needs the tree; --family runs from a copy of the script."""
+    copy = tmp_path / "cmim_footprint_gen.py"
+    shutil.copy(GEN_SCRIPT, copy)
+    result = subprocess.run(
+        [sys.executable, str(copy), "--tech", str(TECH_JSON), "--family",
+         "--outdir", str(tmp_path / "out.pretty")],
+        capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr

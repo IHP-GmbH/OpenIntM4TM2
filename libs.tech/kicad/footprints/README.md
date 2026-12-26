@@ -57,13 +57,16 @@ python ../scripts/cmim_footprint_gen.py --cap 250f --out CMIM_250fF.kicad_mod
 ```
 
 `--cap` accepts `f` / `fF` (femtofarad), `p` / `pF` (picofarad) or a bare number
-(read as fF): `250f`, `1p`, `10fF`, `2.13fF`. It inverts the square-cap model,
+(read as fF): `250f`, `1p`, `10fF`, `2.15fF`. It inverts the square-cap model,
 snaps the resulting `w = l` to the nearest step of the layout grid (0.005 um) so
 the emitted plate is the closest match to the target capacitance, and needs an
 `--out` path. `--cap` at a family value reproduces that family member exactly
-(same grid-snap as `--family`). The valid range is the device range, roughly **2.13 fF**
-(at the minimum plate `Wmin = 1.14` um) up to **8 pF** (`cmim_maxC`); a target
-outside that band is rejected.
+(same grid-snap as `--family`). The valid range is the device range, roughly **2.15 fF**
+(at `w = l = 1.145` um, the smallest square plate that meets both the MIM.a width
+and the MIM.f area) up to **8 pF** (`cmim_maxC`); a target that solves to a plate
+the cmim PCell refuses is rejected with the PCell's message. `--w`/`--l` refuse a
+size the PCell refuses (off the 5 nm grid, MIM.a, MIM.f, MIM.g), with the message
+the PCell prints, and write nothing.
 
 To emit a rectangular (`w != l`) plate for an arbitrary size instead of a target
 capacitance:
@@ -72,8 +75,8 @@ capacitance:
 python ../scripts/cmim_footprint_gen.py --w 12u --l 8u --out CMIM_12x8um.kicad_mod
 ```
 
-`--w` / `--l` accept `u`, `um` or a bare number in micrometres, and are snapped
-to the layout grid the way the PCell would snap them. To regenerate the whole
+`--w` / `--l` accept `u`, `um` or a bare number in micrometres, on the 5 nm
+layout grid; the PCell refuses a size off it, and so does the script. To regenerate the whole
 round-capacitance family in place:
 
 ```
