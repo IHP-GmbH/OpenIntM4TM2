@@ -12,4 +12,7 @@ https://ihp-open-adk-docs.readthedocs.io/en/latest/tools/05_openintm4tm2.html
 
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0, see `LICENSE`, except in three folders under `libs.tech/klayout/python`:
+`pycell4klayout-api` and the scripts in `intm4tm2_pycell_lib/callbacks` are GPL-3.0,
+`pypreprocessor` is MIT.
+`REUSE.toml` lists them.
