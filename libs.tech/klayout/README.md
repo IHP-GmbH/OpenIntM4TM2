@@ -149,7 +149,7 @@ signoff. LVS models the drawing/pin metal stack, the MIM capacitor, the inductor
 and the thin film resistor; filler `/22`, slits `/24` and the resistance or inductance
 of the wires are **not** covered electrically.
 
-### Shared invocation contract (menu, Mosaic and automation)
+### Shared invocation contract (menu and automation)
 
 Use the same existing Python runners in all callers, with an unused output
 directory and explicit top cell. Do not infer PASS from a bare KLayout process
@@ -182,7 +182,7 @@ not an independent design-intent check.
 
 Unwired integrations, absent reference netlists and unavailable checks must stay
 unavailable/inconclusive, never PASS. The GUI wiring does not by itself wire
-these checks into Mosaic or a full-chip flow.
+these checks into another tool or a full-chip flow.
 
 ### DRC
 
