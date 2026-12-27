@@ -175,6 +175,15 @@ def test_newest_row_is_the_declared_version():
         f"test_newest_row_names_this_tree prints, under {declared}")
 
 
+def test_the_citation_file_names_the_declared_version():
+    cited = re.findall(r'^version: "([^"]+)"$', (ROOT / "CITATION.cff").read_text(encoding="utf-8"),
+                       re.M)
+    declared = _declared_version()
+    assert cited == [declared], (
+        f"CITATION.cff names version {cited}, pyproject.toml declares {declared}: "
+        f'CITATION.cff needs this line, once and with the quotes: version: "{declared}"')
+
+
 @pytest.mark.parametrize("path, covered", [
     ("libs.tech/klayout/python/intm4tm2_pycell_lib/ihp/sealring_code.py", True),
     ("libs.tech/klayout/tech/drc/intm4tm2.drc", True),

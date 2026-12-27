@@ -9,6 +9,10 @@ Currently it is a preview release.
 The full documentation is at
 https://ihp-open-adk-docs.readthedocs.io/en/latest/tools/05_openintm4tm2.html
 
+## Version
+
+This PDK has its own version number, in `pyproject.toml`. The release tag, such as `v2027.01`,
+names the whole set of tools. `CITATION.cff` says how to cite this PDK.
 
 ## License
 
