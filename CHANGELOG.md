@@ -14,7 +14,7 @@ A version rise touches six places, and the tests refuse a rise that misses one:
 3. `revision` in `libs.tech/adk/technology.json`;
 4. a row in `SHIPPED` in `libs.tech/klayout/intm4tm2_tests/test_kicad_rules.py`;
 5. a row in `CONTENT` in `libs.tech/klayout/intm4tm2_tests/test_version_content.py`;
-6. `version` in `CITATION.cff`.
+6. `version` in `CITATION.cff`; `date-released` beside it is the day of the release that carries that version, and no test holds it.
 
 For 4 and 5, add the line the failing test prints. Rows of `SHIPPED` and `CONTENT` are only added, never edited or removed; review holds that. A change only to documentation, tests or CI does not raise the version.
 

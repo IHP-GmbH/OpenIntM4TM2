@@ -181,7 +181,7 @@ def test_the_citation_file_names_the_declared_version():
     declared = _declared_version()
     assert cited == [declared], (
         f"CITATION.cff names version {cited}, pyproject.toml declares {declared}: "
-        f"write the declared one in CITATION.cff")
+        f'CITATION.cff needs this line, once and with the quotes: version: "{declared}"')
 
 
 @pytest.mark.parametrize("path, covered", [
