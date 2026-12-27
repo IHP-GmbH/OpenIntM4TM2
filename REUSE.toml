@@ -1,0 +1,32 @@
+# The licences of this repository's files, beside them, so their bytes stay as they are.
+# A file's own licence line wins over a table here.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2023-2026 IHP PDK Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Python that reads PyCells into KLayout, copied with its LICENSE. The files name
+# version 3.0 of the GPL and no later one.
+[[annotations]]
+path = "libs.tech/klayout/python/pycell4klayout-api/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2024-2025 IHP PDK Authors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# These four say the same in their own headers.
+[[annotations]]
+path = ["libs.tech/klayout/python/intm4tm2_pycell_lib/callbacks/*.py",
+        "libs.tech/klayout/python/intm4tm2_pycell_lib/callbacks/*.tcl"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 IHP PDK Authors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Copied with its LICENSE.
+[[annotations]]
+path = "libs.tech/klayout/python/pypreprocessor/**"
+precedence = "closest"
+SPDX-FileCopyrightText = ["2010 Evan Plaice", "2017 Hendi O L", "2018 Epikem"]
+SPDX-License-Identifier = "MIT"
