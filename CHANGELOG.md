@@ -7,13 +7,14 @@ The version names what the PDK draws and checks with: the files that `libs.tech/
 - MINOR (0.x.0) when a design, or a tool that reads the PDK's files, has to change: a rule, layer, cell, parameter, deck, model, or the form of anything the PDK draws or writes is added, changed or removed.
 - PATCH (0.x.y) otherwise.
 
-A version rise touches five places, and the tests refuse a rise that misses one:
+A version rise touches six places, and the tests refuse a rise that misses one:
 
 1. `version` in the `[project]` table of `pyproject.toml`;
 2. a row in this file, newest first;
 3. `revision` in `libs.tech/adk/technology.json`;
 4. a row in `SHIPPED` in `libs.tech/klayout/intm4tm2_tests/test_kicad_rules.py`;
-5. a row in `CONTENT` in `libs.tech/klayout/intm4tm2_tests/test_version_content.py`.
+5. a row in `CONTENT` in `libs.tech/klayout/intm4tm2_tests/test_version_content.py`;
+6. `version` in `CITATION.cff`.
 
 For 4 and 5, add the line the failing test prints. Rows of `SHIPPED` and `CONTENT` are only added, never edited or removed; review holds that. A change only to documentation, tests or CI does not raise the version.
 
