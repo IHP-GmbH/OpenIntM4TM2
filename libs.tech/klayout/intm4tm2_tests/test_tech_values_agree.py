@@ -23,7 +23,7 @@ name, so a key that is renamed or dropped in one file, or newly shared by both,
 fails this module instead of leaving the comparison.
 
 The routing descriptors named by technology.json state the values of the via
-cuts and the metals once more, for the router.
+cuts and the metals once more, for the router, and two values of a wire bond pad.
 """
 
 import json
@@ -85,6 +85,7 @@ METAL_RULES = {
     "TopMetal1": {"min_width_um": "TM1_a", "min_spacing_um": "TM1_b", "max_width_um": "Slt_c"},
     "TopMetal2": {"min_width_um": "TM2_a", "min_spacing_um": "TM2_b", "max_width_um": "Slt_c"},
 }
+PAD_RULES = {"pad_exit_um": "Pad_fR", "pad_opening_enclosure_um": "Pas_c"}
 LAYER_RULES = {"vias": VIA_RULES, "routing_layers": METAL_RULES}
 
 
@@ -121,7 +122,7 @@ def test_a_descriptor_states_the_wide_topmetal2_space(variant):
         DECK["TM2_bR_w"], DECK["TM2_bR"], DECK["TM2_bR_cr"])
 
 
-@pytest.mark.parametrize("field, key", [("pad_exit_um", "Pad_fR"), ("pad_opening_enclosure_um", "Pas_c")])
+@pytest.mark.parametrize("field, key", sorted(PAD_RULES.items()))
 @pytest.mark.parametrize("variant", sorted(VARIANTS))
 def test_a_descriptor_states_the_pad_rules(variant, field, key):
     path = PDK_ROOT / VARIANTS[variant]["path"]
