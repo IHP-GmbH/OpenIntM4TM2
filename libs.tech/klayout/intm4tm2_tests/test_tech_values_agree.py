@@ -121,6 +121,13 @@ def test_a_descriptor_states_the_wide_topmetal2_space(variant):
         DECK["TM2_bR_w"], DECK["TM2_bR"], DECK["TM2_bR_cr"])
 
 
+@pytest.mark.parametrize("field, key", [("pad_exit_um", "Pad_fR"), ("pad_opening_enclosure_um", "Pas_c")])
+@pytest.mark.parametrize("variant", sorted(VARIANTS))
+def test_a_descriptor_states_the_pad_rules(variant, field, key):
+    path = PDK_ROOT / VARIANTS[variant]["path"]
+    assert json.loads(path.read_text(encoding="utf-8"))["routability"][field] == DECK[key]
+
+
 @pytest.mark.parametrize("layer", ["Metal4", "Metal5"])
 @pytest.mark.parametrize("variant", sorted(VARIANTS))
 def test_a_via4_landing_keeps_the_space_to_a_wire_on_the_next_track(variant, layer):

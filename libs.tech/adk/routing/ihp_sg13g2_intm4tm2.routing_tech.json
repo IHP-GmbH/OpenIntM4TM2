@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.4.0",
+  "schema_version": "1.5.0",
   "identity": {
     "name": "ihp_sg13g2_intm4tm2",
     "version": "IHP SG13G2 Layout Rules Rev 2.1 (2024-12-19) / interposer_tech_default v1.2",
@@ -7,7 +7,7 @@
     "manufacturing_grid_um": 0.005,
     "redistributable": true,
     "manufacturable": true,
-    "provenance": "Transcribed from the open IHP-derived interposer PDK (Apache-2.0). GDS layer/datatype from interposer/libs.tech/klayout/tech/intm4tm2.lyt <symbols> and intm4tm2.map; per-layer width/spacing and via cut/enclosure from interposer/libs.tech/klayout/tech/drc/rule_decks/interposer_tech_default.json (transcribed at v1.2, unchanged through v1.7) cross-checked against decks 5_17_metaln, 5_20_via4, 5_21_topvia1, 5_24_topvia2; connectivity from intm4tm2.lyt <connection>. Attachment references interconnect_pdk fab_anchor ihp_cupillar_anchor; no bump geometry copied. Sheet and via resistances from libs.tech/parasitics/itf/intm4tm2_typ.itf. No kit files ingested beyond these open, Apache-licensed sources. The pad exit length routability.pad_exit_um is Pad_fR (7.00) of the same rules file as the ADK pins it (intm4tm2 0.1.0, interposer_tech_default.json v1.7), the value rule Pad.fR of 6_9_pad.drc reads.",
+    "provenance": "Transcribed from the open IHP-derived interposer PDK (Apache-2.0). GDS layer/datatype from interposer/libs.tech/klayout/tech/intm4tm2.lyt <symbols> and intm4tm2.map; per-layer width/spacing and via cut/enclosure from interposer/libs.tech/klayout/tech/drc/rule_decks/interposer_tech_default.json (transcribed at v1.2, unchanged through v1.7) cross-checked against decks 5_17_metaln, 5_20_via4, 5_21_topvia1, 5_24_topvia2; connectivity from intm4tm2.lyt <connection>. Attachment references interconnect_pdk fab_anchor ihp_cupillar_anchor; no bump geometry copied. Sheet and via resistances from libs.tech/parasitics/itf/intm4tm2_typ.itf. No kit files ingested beyond these open, Apache-licensed sources. The pad exit length routability.pad_exit_um is Pad_fR (7.00) of the same rules file as the ADK pins it (intm4tm2 0.1.0, interposer_tech_default.json v1.7), the value rule Pad.fR of 6_9_pad.drc reads. The metal around the opening of an outside pad, routability.pad_opening_enclosure_um, is Pas_c (2.10) of the same rules file.",
     "description": "IHP SG13G2 IntM4TM2 2.5D interposer routing technology: 4 backend metals (Metal4, Metal5, TopMetal1, TopMetal2) and 3 vias (Via4, TopVia1, TopVia2)."
   },
   "resistance_source": {
@@ -124,7 +124,8 @@
     "max_routing_layer": "met4",
     "pin_layers": ["met4"],
     "rc_layer": "met2",
-    "pad_exit_um": 7.0
+    "pad_exit_um": 7.0,
+    "pad_opening_enclosure_um": 2.1
   },
   "attachment": {
     "attachment_surface_layer": "met4",
