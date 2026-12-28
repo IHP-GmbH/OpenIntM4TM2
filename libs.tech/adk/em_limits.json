@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "conditions": {
+    "temperature_c": 105,
+    "lifetime_years": 11,
+    "failure_fraction_percent": 0.01,
+    "current": "average"
+  },
+  "applicability": "assumed",
+  "applicability_note": "Public SG13G2 values; IHP has not confirmed them for IntM4TM2. They are taken from the process specification, because it states the lifetime, the temperature and the values for narrow wires. The LEF file of SG13G2 states the same numbers, as an average direct current; for the vias a LEF counts per um2 of cut area, so there only the numbers agree. The specification does not say which kind of current it means, so it is read as an average direct current.",
+  "source": {
+    "document": "IHP SG13G2 open source Process Specification",
+    "revision": "1.2 (2023_12_20)",
+    "section": "2.15 Maximum Current Densities, conditions in Attachment A, A.v",
+    "page": "16 and 24 of 26",
+    "cross_check": {
+      "file": "ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+      "sha256": "fb6f0aa5647efc822ad6551a11b57002a278d7d3f98ac20a12cb9f7a65e81d2d"
+    }
+  },
+  "metal": {
+    "Metal4": {
+      "dc_avg_ma_per_um": 2.0,
+      "narrow": {
+        "min_width_um": 0.2,
+        "max_width_um": 0.3,
+        "dc_avg_ma": 0.6
+      }
+    },
+    "Metal5": {
+      "dc_avg_ma_per_um": 2.0,
+      "narrow": {
+        "min_width_um": 0.2,
+        "max_width_um": 0.3,
+        "dc_avg_ma": 0.6
+      }
+    },
+    "TopMetal1": {
+      "dc_avg_ma_per_um": 15.0
+    },
+    "TopMetal2": {
+      "dc_avg_ma_per_um": 16.0
+    }
+  },
+  "cut": {
+    "Via4": {
+      "dc_avg_ma_per_cut": 0.4
+    },
+    "TopVia1": {
+      "dc_avg_ma_per_cut": 1.4
+    },
+    "TopVia2": {
+      "dc_avg_ma_per_cut": 10.0
+    }
+  }
+}

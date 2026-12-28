@@ -133,14 +133,14 @@ def test_the_resistance_with_contacts_is_never_too_low(w, l, ohm):
     assert ohm <= _value("tfr", "resistance_with_contacts", w, l) <= 1.012 * ohm
 
 
-def test_the_contacts_count_with_more_than_the_values_of_the_routing_file():
+def test_the_contacts_count_with_the_largest_values_of_the_routing_file():
     module = _device_function(_manifest()["carrier_devices"]["tfr"]["derived"]["resistance_with_contacts"]).__globals__
     routing = json.loads((ROOT / _manifest()["routing"]["variants"]["base"]["path"]).read_text(encoding="utf-8"))
-    sheet = {layer["emitter_name"]: layer["resistance_ohm_per_sq"] for layer in routing["routing_layers"]}
-    cut = {via["emitter_name"]: via["resistance_ohm_per_cut"] for via in routing["vias"]}
-    assert module["VIA4_CUT_MAX"] > cut["Via4"]
-    assert module["TOPVIA1_CUT_MAX"] > cut["TopVia1"]
-    assert module["METAL5_SHEET_MAX"] > sheet["Metal5"]
+    sheet = {layer["emitter_name"]: layer["largest_resistance_ohm_per_sq"] for layer in routing["routing_layers"]}
+    cut = {via["emitter_name"]: via["largest_resistance_ohm_per_cut"] for via in routing["vias"]}
+    assert module["VIA4_CUT_MAX"] == cut["Via4"]
+    assert module["TOPVIA1_CUT_MAX"] == cut["TopVia1"]
+    assert module["METAL5_SHEET_MAX"] == sheet["Metal5"]
 
 
 @pytest.mark.live_tool
