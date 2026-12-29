@@ -5,7 +5,7 @@
   "roles": [
     "carrier"
   ],
-  "revision": "0.26.0",
+  "revision": "0.27.0",
   "description": "IHP 130-nm IntM4TM2 aluminium BEOL interposer.",
   "dbu_um": 0.001,
   "manufacturing_grid_um": 0.005,
@@ -22,15 +22,15 @@
     "variants": {
       "base": {
         "path": "libs.tech/adk/routing/ihp_sg13g2_intm4tm2.routing_tech.json",
-        "sha256": "7d58f803ba05fc36a5de27891905bc380301bf61da11bf0ba4b5e5821b96265d"
+        "sha256": "52c5b8d514a6d4774bce542605513062923b8e82802986733c48b7b480461c3d"
       },
       "rdl2": {
         "path": "libs.tech/adk/routing/ihp_sg13g2_intm4tm2_rdl2.routing_tech.json",
-        "sha256": "d4da4eb320562d1b7128ce7529f99d05e16eb38950cf4860398451533fe2cc28"
+        "sha256": "c6aba90d309381128055e8104a0df4d6964088b096476f2ad3f8ef971bf083a0"
       },
       "rdl2_sbump": {
         "path": "libs.tech/adk/routing/ihp_sg13g2_intm4tm2_rdl2_sbump.routing_tech.json",
-        "sha256": "c7f5f0806f574be26cd0c8ab147ad1d92c020b9645739f8c4ebe4c906d192df5"
+        "sha256": "1b5f15a15e1971da073e6388b708cb8b62b5105331d181b695498ee8f1b22365"
       }
     }
   },
