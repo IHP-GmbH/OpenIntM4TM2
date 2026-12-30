@@ -61,6 +61,7 @@ PATH_KEYS = [
     ("layer_properties", "lyp"),
     ("layer_properties", "lyt"),
     ("stack", "path"),
+    ("em_limits", "path"),
     ("drc", "main_deck"),
     ("drc", "deck_folder"),
     ("drc", "runner"),

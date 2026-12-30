@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.5.0",
+  "schema_version": "1.6.0",
   "identity": {
     "name": "ihp_sg13g2_intm4tm2",
     "version": "IHP SG13G2 Layout Rules Rev 2.1 (2024-12-19) / interposer_tech_default v1.2",
@@ -7,7 +7,7 @@
     "manufacturing_grid_um": 0.005,
     "redistributable": true,
     "manufacturable": true,
-    "provenance": "Transcribed from the open IHP-derived interposer PDK (Apache-2.0). GDS layer/datatype from interposer/libs.tech/klayout/tech/intm4tm2.lyt <symbols> and intm4tm2.map; per-layer width/spacing and via cut/enclosure from interposer/libs.tech/klayout/tech/drc/rule_decks/interposer_tech_default.json (transcribed at v1.2, unchanged through v1.7) cross-checked against decks 5_17_metaln, 5_20_via4, 5_21_topvia1, 5_24_topvia2; connectivity from intm4tm2.lyt <connection>. Attachment references interconnect_pdk fab_anchor ihp_cupillar_anchor; no bump geometry copied. Sheet and via resistances from libs.tech/parasitics/itf/intm4tm2_typ.itf. No kit files ingested beyond these open, Apache-licensed sources. The pad exit length routability.pad_exit_um is Pad_fR (7.00) of the same rules file as the ADK pins it (intm4tm2 0.1.0, interposer_tech_default.json v1.7), the value rule Pad.fR of 6_9_pad.drc reads. The metal around the opening of an outside pad, routability.pad_opening_enclosure_um, is Pas_c (2.10) of the same rules file.",
+    "provenance": "Transcribed from the open IHP-derived interposer PDK (Apache-2.0). GDS layer/datatype from interposer/libs.tech/klayout/tech/intm4tm2.lyt <symbols> and intm4tm2.map; per-layer width/spacing and via cut/enclosure from interposer/libs.tech/klayout/tech/drc/rule_decks/interposer_tech_default.json (transcribed at v1.2, unchanged through v1.7) cross-checked against decks 5_17_metaln, 5_20_via4, 5_21_topvia1, 5_24_topvia2; connectivity from intm4tm2.lyt <connection>. Attachment references interconnect_pdk fab_anchor ihp_cupillar_anchor; no bump geometry copied. Sheet and via resistances from libs.tech/parasitics/itf/intm4tm2_typ.itf, the largest ones from intm4tm2_max.itf beside it. No kit files ingested beyond these open, Apache-licensed sources. The pad exit length routability.pad_exit_um is Pad_fR (7.00) of the same rules file as the ADK pins it (intm4tm2 0.1.0, interposer_tech_default.json v1.7), the value rule Pad.fR of 6_9_pad.drc reads. The metal around the opening of an outside pad, routability.pad_opening_enclosure_um, is Pas_c (2.10) of the same rules file.",
     "description": "IHP SG13G2 IntM4TM2 2.5D interposer routing technology: 4 backend metals (Metal4, Metal5, TopMetal1, TopMetal2) and 3 vias (Via4, TopVia1, TopVia2)."
   },
   "resistance_source": {
@@ -16,7 +16,14 @@
     "corner": "typical",
     "temperature_c": null,
     "file": "libs.tech/parasitics/itf/intm4tm2_typ.itf",
-    "sha256": "8c5ada60bc533c1fe1feaf4c6c452cd755640a4aadb3449524cdfca808283bc9"
+    "sha256": "baf759df400e11db6bd8fc1eba99e09695b2eb96bb1d0375d73a6539bd758930",
+    "largest": {
+      "applicability": "assumed",
+      "applicability_note": "the largest values of the SG13G2 ITF; IHP has not confirmed them for IntM4TM2",
+      "temperature_c": null,
+      "file": "libs.tech/parasitics/itf/intm4tm2_max.itf",
+      "sha256": "f62da3e56d7e1dcaf1ed10ea24ab2444800bfe85f5f87b76d74dfdddf9fe8288"
+    }
   },
   "routing_layers": [
     {
@@ -29,6 +36,7 @@
       "min_spacing_um": 0.21,
       "max_width_um": 30.0,
       "resistance_ohm_per_sq": 0.088,
+      "largest_resistance_ohm_per_sq": 0.103,
       "pitch_um": 0.46,
       "pitch_provenance": "derived = half a Via4 landing + min_spacing + half of min_width = 0.145 + 0.21 + 0.10 = 0.455, rounded up to 0.46 (not an IHP fab rule)",
       "kicad_copper_layer": "B.Cu"
@@ -43,6 +51,7 @@
       "min_spacing_um": 0.21,
       "max_width_um": 30.0,
       "resistance_ohm_per_sq": 0.088,
+      "largest_resistance_ohm_per_sq": 0.103,
       "pitch_um": 0.46,
       "pitch_provenance": "derived = half a Via4 landing + min_spacing + half of min_width = 0.145 + 0.21 + 0.10 = 0.455, rounded up to 0.46 (not an IHP fab rule)",
       "kicad_copper_layer": "In2.Cu"
@@ -57,6 +66,7 @@
       "min_spacing_um": 1.64,
       "max_width_um": 30.0,
       "resistance_ohm_per_sq": 0.018,
+      "largest_resistance_ohm_per_sq": 0.021,
       "pitch_um": 3.28,
       "pitch_provenance": "derived = min_width + min_spacing (not an IHP fab rule)",
       "kicad_copper_layer": "In1.Cu",
@@ -72,6 +82,7 @@
       "min_spacing_um": 2.00,
       "max_width_um": 30.0,
       "resistance_ohm_per_sq": 0.011,
+      "largest_resistance_ohm_per_sq": 0.0145,
       "pitch_um": 4.00,
       "pitch_provenance": "derived = min_width + min_spacing (not an IHP fab rule)",
       "kicad_copper_layer": "F.Cu",
@@ -92,7 +103,8 @@
       "min_cut_spacing_um": 0.22,
       "enclosure_bottom_um": 0.05,
       "enclosure_top_um": 0.05,
-      "resistance_ohm_per_cut": 9
+      "resistance_ohm_per_cut": 9,
+      "largest_resistance_ohm_per_cut": 20
     },
     {
       "name": "mv2",
@@ -104,7 +116,8 @@
       "min_cut_spacing_um": 0.42,
       "enclosure_bottom_um": 0.10,
       "enclosure_top_um": 0.42,
-      "resistance_ohm_per_cut": 2.2
+      "resistance_ohm_per_cut": 2.2,
+      "largest_resistance_ohm_per_cut": 4
     },
     {
       "name": "mv3",
@@ -116,7 +129,8 @@
       "min_cut_spacing_um": 1.06,
       "enclosure_bottom_um": 0.50,
       "enclosure_top_um": 0.50,
-      "resistance_ohm_per_cut": 1.1
+      "resistance_ohm_per_cut": 1.1,
+      "largest_resistance_ohm_per_cut": 2.2
     }
   ],
   "routability": {
@@ -154,7 +168,7 @@
     "preferred_direction is an ENGINE routing convention (alternating HORIZONTAL/VERTICAL bottom->top), NOT an IHP fab rule; no routing direction is stated in any IHP source.",
     "routability.pin_layers (met4 = TopMetal2, where Cu-pillar bump pads are presented) and rc_layer (met2) are ENGINE choices for the 2.5D bump-RDL use case, not IHP fab rules.",
     "Via4 enclosure is 0.05 um on both metals: the endcap value Vn_c1 of rules V4.c1 (Metal4) and M5.c1 (Metal5) in 5_20_via4.drc. The router draws a square landing, so its one enclosure value holds on all four sides. The side value Vn_c (0.005 um, rules V4.c and V4.c2) is enough on two opposite sides only.",
-    "The resistances are those of the typical-corner ITF of this PDK, which takes them from the SG13G2 ITF. IHP has not confirmed them for IntM4TM2, so resistance_source marks them as assumed. The ITF states no temperature. The descriptor holds no capacitance and no physical stack: the ITF and libs.tech/intm4tm2_stack.json have them.",
+    "The resistances are those of the typical-corner ITF of this PDK, which takes them from the SG13G2 ITF. IHP has not confirmed them for IntM4TM2, so resistance_source marks them as assumed. The largest ones are those of the ITF with the largest resistances, in the same way. Neither ITF states a temperature. The descriptor holds no capacitance and no physical stack: the ITFs and libs.tech/intm4tm2_stack.json have them.",
     "manufacturing_grid_um = 0.005 is the fab manufacturing grid, transcribed from the interposer PDK deck libs.tech/klayout/tech/drc/rule_decks/3_1_offgrid.drc:36 (GRID = 5.nm; the header at line 26 reads 'Manufacturing grid: 5 nm => 0.005 um'). It is 5x dbu_um (0.001 um = intm4tm2.lyt <dbu>), so a LEF MANUFACTURINGGRID of 0.005 stays an exact multiple of the database unit. Interim literal transcription: the PDK ships no machine-readable grid projection this descriptor could reference by digest yet.",
     "width_spacing is transcribed from the interposer PDK rules file interposer_tech_default.json v1.7 and the decks that read it. TopMetal2 has one row, TM2.bR of 5_25_topmetal2.drc. TopMetal1 has none: 5_22_topmetal1.drc checks only TM1.a and TM1.b. Metal4 and Metal5 leave the key out on purpose: Mn_e and Mn_f of 5_17_metaln.drc are width-dependent and not transcribed yet, so neither layer can carry a widened net.",
     "Attachment is cupillar (UBM datatype /35). The solder-bump path (ihp_sbump_anchor, datatype /36) is available via interconnect_methods.json but not selected here.",

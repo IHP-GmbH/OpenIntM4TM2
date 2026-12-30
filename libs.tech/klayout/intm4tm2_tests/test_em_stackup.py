@@ -26,6 +26,7 @@ ROOT = _repo_root()
 OPENEMS = ROOT / "libs.tech/openems/openems_intm4tm2/workflow"
 PALACE = ROOT / "libs.tech/palace/workflow"
 ITF = ROOT / "libs.tech/parasitics/itf/intm4tm2_typ.itf"
+ITF_MAX = ROOT / "libs.tech/parasitics/itf/intm4tm2_max.itf"
 
 XML_FILES = [
     OPENEMS / "INTM4TM2.xml",
@@ -178,5 +179,5 @@ def test_no_vendor_or_private_leak():
     ]
     forbidden = re.compile("|".join(re.escape("".join(p)) for p in fragments),
                            re.IGNORECASE)
-    for f in list(XML_FILES) + [ITF, OPENEMS.parent / "README.md"]:
+    for f in list(XML_FILES) + [ITF, ITF_MAX, OPENEMS.parent / "README.md"]:
         assert not forbidden.search(f.read_text()), f"vendor/private token leaked in {f}"

@@ -14,6 +14,7 @@ files (`.lyp`, DRC, LVS) do not carry.
 | `libs.tech/palace/workflow/INTM4TM2.xml` | Palace | bulk Si carrier, backside ground sheet |
 | `libs.tech/palace/workflow/INTM4TM2_nosub.xml` | Palace | no substrate |
 | `libs.tech/parasitics/itf/intm4tm2_typ.itf` | RC extraction | typical corner, single stack |
+| `libs.tech/parasitics/itf/intm4tm2_max.itf` | RC extraction | the same stack with the largest resistances and permittivities |
 
 ## Physical model: reduced back-end
 
@@ -73,6 +74,6 @@ layer numbers in the `Layer="..."` attributes match the IntM4TM2 layer map.
 The BEOL values are ported from the Apache-2.0 IHP-Open-PDK:
 - openEMS: `ihp-sg13g2/libs.tech/openems/openems_ihp_sg13g2/workflow/SG13G2*.xml`
 - Palace:  `ihp-sg13g2/libs.tech/palace/workflow/SG13G2*.xml`
-- ITF:     `ihp-sg13g2/libs.tech/parasitics/itf/sg13g2_typ.itf`
+- ITF:     `ihp-sg13g2/libs.tech/parasitics/itf/sg13g2_typ.itf` and `sg13g2_max.itf`
 
 Layer thicknesses are also documented in the public SG13G2 process specification.

@@ -50,9 +50,10 @@ TECH_FILE = os.path.normpath(os.path.join(
 _KEYS = ('Tfr_a', 'Tfr_a1', 'Tfr_b', 'Tfr_b1')
 _CONTACT_KEYS = ('Tfr_d1', 'Tfr_d2', 'Vn_a', 'Vn_b', 'TV1_a', 'TV1_b', 'TV1_c', 'TV1_d', 'TM1_a')
 
-# The largest values SG13G2 states (its sg13g2_max.itf), assumed to hold here:
-# Ohm per cut and Ohm per square. For a Via4 cut that lands on the film nobody
-# states a value; that of a cut between Metal4 and Metal5 is taken.
+# The largest values of libs.tech/parasitics/itf/intm4tm2_max.itf, which are those
+# SG13G2 states and are assumed to hold here: Ohm per cut and Ohm per square. For
+# a Via4 cut that lands on the film nobody states a value; that of a cut between
+# Metal4 and Metal5 is taken.
 VIA4_CUT_MAX = 20.0
 TOPVIA1_CUT_MAX = 4.0
 METAL5_SHEET_MAX = 0.103
